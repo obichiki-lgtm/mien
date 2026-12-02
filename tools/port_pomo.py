@@ -771,5 +771,56 @@ function bpExtra(){const el=$('#bp_prev'),b=book(window.__bpId);if(!el||!b||!b.s
   x.innerHTML=out.map(esc).join('<br>')}
 // lateTxt judges by the real last day of the plan
 {const _lt=lateTxt;lateTxt=function(b,r){const nt=(r.tasks||[]).filter(t=>t.planKind!=='rv'&&t.due),end=nt.reduce((a,t)=>t.due>a?t.due:a,'')||r.end;return _lt(b,Object.assign({},r,{end}))}}""")
+# ---- #65 and friends: priority fixes ----
+# "計画から外す" does what its note says: removes this book's unfinished plan tasks (undo available)
+rep("#bp_off');if(off)off.onclick=()=>{b.lastSched=JSON.parse(JSON.stringify(b.sched));delete b.sched;closeDrawer();save();toast('計画から外しました（作ったタスクは残ります）')}","#bp_off');if(off)off.onclick=()=>{const snap=snapshot(),sch=JSON.stringify(b.sched),rm=st.tasks.filter(t=>t.source==='plan'&&t.planBook===b.id&&!t.completed);b.lastSched=JSON.parse(sch);delete b.sched;st.tasks=st.tasks.filter(t=>!rm.includes(t));if(rm.some(t=>t.id===T.taskId)){T.taskId=null;persistT()}closeDrawer();save();toast(`計画から外しました（終わっていない計画のタスク ${rm.length}件を消しました。終えたタスクと記録は残ります）`,'元に戻す',()=>{restore(snap);b.sched=JSON.parse(sch);save()})}")
+# "選ばずに開始" also when starting a focus
+rep("$('#sdNone').hidden=!(cu||mode==='next');","$('#sdNone').hidden=!(cu||mode==='next'||mode==='start');window.__sdMode=mode;")
+rep("""/*@cloud*/""","""/*@cloud*/
+document.addEventListener('click',e=>{if(e.target.id!=='sdNone'||window.__sdMode!=='start'||isCU())return;e.stopPropagation();e.preventDefault();$('#sdlg').hidden=true;changeWhat(null,null,'');if(pane==='alarm')pane=T.kind;if(T.mode!=='focus')setMode('focus',false,true);start(true);renderAll();toast('教材・タスクを選ばずに集中を始めました')},true);
+// reset during a focus asks first and can keep what was done
+document.addEventListener('click',e=>{const b=e.target.closest&&e.target.closest('#bReset');if(!b||window.__rsOk)return;if(T.mode!=='focus'||!T.startedAt||isCU())return;const sec=Math.round(segSec());if(sec<10)return;e.stopPropagation();e.preventDefault();
+  const m=$('#modal');let alt=$('#modalAlt');if(!alt){alt=document.createElement('button');alt.id='modalAlt';alt.className='btn';$('#modalNo').after(alt)}alt.textContent='記録せずにリセット';alt.hidden=false;const done=()=>{alt.hidden=true};
+  const rs=()=>{window.__rsOk=1;try{resetT()}finally{window.__rsOk=0}};
+  alt.onclick=()=>{m.hidden=true;done();pause();T.startedAt=0;T.segOff=0;T.segStart=0;rs();toast('記録せずにリセットしました')};
+  confirmBox(`いまの集中（${sec>=60?fmtMin(Math.round(sec/60)):sec+'秒'}）をどうしますか？\n途中で終えた集中は、森では枯れ木1本になります。`,'記録して終える',()=>{done();pause();const ss=segSec();if(ss>0&&ss<60){recordSession(false,ss);T.startedAt=0;T.segOff=0;T.segStart=0;rs();toast('途中で終了した集中を記録しました（森には枯れ木が1本）');checkBadges()}else rs()});const no=$('#modalNo').onclick;$('#modalNo').onclick=()=>{done();no&&no()}},true);
+// the record card keeps what was typed when the screen redraws (e.g. the break ends while filling it in)
+{const _rc=renderRecCard;renderRecCard=function(){const card=[$('#recCard'),$('#breakCard')].find(x=>x&&!x.hidden),sid=card&&card.dataset.sid,vals={};let foc=null;
+  if(card){card.querySelectorAll('input,textarea,select').forEach(x=>{if(x.id)vals[x.id]=x.type==='checkbox'?x.checked:x.value});const ae=document.activeElement;if(ae&&card.contains(ae))foc=ae.id}
+  [$('#recCard'),$('#breakCard')].forEach(x=>{if(x&&x.querySelector('#rc_save'))x.innerHTML=''});_rc.apply(this,arguments);[$('#recCard'),$('#breakCard')].forEach(x=>{if(x&&x.hidden&&x.innerHTML)x.innerHTML=''});const nc=[$('#recCard'),$('#breakCard')].find(x=>x&&!x.hidden);if(!nc)return;nc.dataset.sid=T.lastSess||'';
+  if(sid&&sid===T.lastSess){for(const id in vals){const x=nc.querySelector('#'+CSS.escape(id));if(x){if(x.type==='checkbox')x.checked=vals[id];else x.value=vals[id]}}if(foc){const f=document.getElementById(foc);if(f)try{f.focus()}catch(z){}}}}}
+document.addEventListener('change',e=>{if(e.target.closest&&e.target.closest('#drawer')&&$('#bp_prev'))setTimeout(bpExtra,0)},true);""")
+# changing the daily cap also asks whether to rebuild
+rep("window.__bpSig=b&&b.sched?JSON.stringify(b.sched.genSig||genSig(b)):null;","window.__bpSig=b&&b.sched?JSON.stringify(b.sched.genSig||genSig(b)):null;window.__bpMax=b&&b.sched?+b.sched.max||0:null;")
+rep("const old=JSON.parse(window.__bpSig);if(JSON.stringify(old)===JSON.stringify(genSig(b)))return;","const old=JSON.parse(window.__bpSig);if(JSON.stringify(old)===JSON.stringify(genSig(b))&&(+b.sched.max||0)===window.__bpMax)return;")
+rep("の計画の設定（量・期限など）が変わりました。作ってある予定は前の設定のままです。","の計画の設定（量・期限・1日の上限など）が変わりました。作ってある予定は前の設定のままです。")
+# ---- #60-#65: second batch ----
+# a start day after the deadline says so (instead of "期限を入れてください")
+rep("  if(!per)return {err:'期限を入れるか、日付のある目標を選ぶか、1日の上限を入れてください',tasks:[]};","  if(!per&&sc.target&&sc.target<start)return {err:`始める日（${md(start)}）が期限（${md(sc.target)}）より後です。日付を確かめてください`,tasks:[]};\n  if(!per)return {err:'期限を入れるか、日付のある目標を選ぶか、1日の上限を入れてください',tasks:[]};")
+# late counts: the same definition everywhere (non-repeating late tasks + late reviews)
+rep("<span>期限切れ ${od.length}件${lateRvN()?`・遅れている復習 ${lateRvN()}件（復習は一覧の「復習」から）`:''}</span>","<span>遅れている予定 ${od.length+lateRvN()}件${lateRvN()?`（うち復習 ${lateRvN()}件。復習は一覧の「復習」から）`:''}</span>")
+rep("const lt=open.filter(isOverdue).length,p2=[lt?`遅れ ${lt}件`:'',","const lt=open.filter(t=>isOverdue(t)&&(!t.repeat||t.repeat==='none')).length+rvs.filter(r=>!r.paused&&r.due&&r.due<todayKey()).length,p2=[lt?`遅れ ${lt}件`:'',")
+# subject names: up to 80 characters, and say so
+rep('<input id="ns_n" maxlength="30" placeholder="例: 英語、世界史"></label>','<input id="ns_n" maxlength="80" placeholder="例: 英語、世界史"><small class="muted">80文字まで</small></label>')
+rep('<input id="catIn" placeholder="新しいカテゴリー名" maxlength="30">','<input id="catIn" placeholder="新しいカテゴリー名（80文字まで）" maxlength="80">')
+rep('<input type="text" value="${esc(p.name)}" data-cname aria-label="カテゴリー名">','<input type="text" value="${esc(p.name)}" data-cname maxlength="80" aria-label="カテゴリー名">')
+# deleting a subject says what happens to plans
+rep("を削除しますか？教材とタスクは「カテゴリーなし」になります。学習の記録は消えません。`","を削除しますか？教材とタスクは「カテゴリーなし」になります。教材の計画と、計画で作ったタスク・復習はそのまま残ります（計画表では「カテゴリーなし」にまとまります）。学習の記録は消えません。`")
+rep("""/*@cloud*/""","""/*@cloud*/
+// saving a plan whose start day is after the deadline is stopped
+document.addEventListener('click',e=>{if(e.target.id!=='bp_save')return;const s=$('#bp_start'),t=$('#bp_target'),w=$('#bp_startw');if(!s||!t||!s.value||!t.value||(w&&w.hidden)||s.value<=t.value)return;e.stopPropagation();e.preventDefault();toast(`いつから始めるか（${md(s.value)}）が期限（${md(t.value)}）より後です。どちらかを直してから保存してください`)},true);
+// closing the plan dialog with unsaved input asks first
+{const sig=()=>{const d=$('#drawer');return d?[...d.querySelectorAll('input,select,textarea')].map(x=>x.type==='checkbox'||x.type==='radio'?x.checked:x.value).join('\\u0001')+'|'+[...d.querySelectorAll('[aria-pressed]')].map(x=>x.getAttribute('aria-pressed')).join(''):''};
+ const _eb2=editBookPlan;editBookPlan=function(){const r=_eb2.apply(this,arguments);window.__bpSnap=$('#bp_save')?sig():null;return r};
+ document.addEventListener('click',e=>{const id=e.target.id;if(id==='bp_save'||id==='bp_off'||(e.target.closest&&e.target.closest('#bp_dedit'))){window.__bpSkip=1;setTimeout(()=>{window.__bpSkip=0},0)}},true);
+ const _cd=closeDrawer;closeDrawer=function(){if(!window.__bpSkip&&window.__bpSnap!=null&&$('#bp_save')&&!$('#detail').hidden&&sig()!==window.__bpSnap){confirmBox('計画の入力が保存されていません。閉じると、入力した内容は消えます。','保存せずに閉じる',()=>{window.__bpSnap=null;_cd()});return}window.__bpSnap=null;return _cd.apply(this,arguments)}}
+// the plan warnings follow typing, not only leaving a field
+{let tm=0;document.addEventListener('input',e=>{if(e.target.closest&&e.target.closest('#drawer')&&$('#bp_prev')){clearTimeout(tm);tm=setTimeout(()=>{try{bpExtra()}catch(z){}},250)}},true)}
+// bulk move says what is included
+{const _om=openMove;openMove=function(keys,label){const r=_om.apply(this,arguments);try{const nt=keys.filter(k=>String(k).startsWith('t:')).length,nr=keys.filter(k=>String(k).startsWith('r:')).length;$('#mvMsg').textContent+=`（内訳：タスク ${nt}件${nr?`・復習 ${nr}件`:'・復習は含みません'}）`}catch(z){}return r}}
+// the plan sheet follows the order decided in 段取り, and 段取り starts in the plan sheet's order
+const ddKeyOf=e=>e.ty==='rt'?String(e.key).split(':').slice(0,2).join(':'):e.key;
+{const _pi=planItems;planItems=function(){const out=_pi.apply(this,arguments);try{const dd=st.plan.dd||{};for(const d in out){const o=dd[d]&&dd[d].order;if(!o||!o.length)continue;const rg=o.indexOf('rg'),pos=e=>{if(e.done||e.ty==='ms')return 1e4;let i=o.indexOf(ddKeyOf(e));if(i<0&&e.ty==='r'&&rg>=0)i=rg;return i<0?999:i},ix=new Map(out[d].map((e,i)=>[e,i]));out[d].sort((a,b)=>pos(a)-pos(b)||ix.get(a)-ix.get(b))}}catch(z){}return out}}
+{const _di=ddItems;ddItems=function(day){const out=_di.apply(this,arguments);try{day=day||todayKey();const o=((st.plan.dd||{})[day]||{}).order;if(o&&o.length)return out;const pl=(planItems(day,day)[day]||[]).map(ddKeyOf),fr=pl.findIndex(k=>String(k).startsWith('r:')),pos=x=>{const i=x.k==='rg'?fr:pl.indexOf(x.k);return i<0?999:i},ix=new Map(out.map((x,i)=>[x,i]));out.sort((a,b)=>pos(a)-pos(b)||ix.get(a)-ix.get(b))}catch(z){}return out}}""")
 open(dst, 'w', encoding='utf-8').write(h)
 print('ok', len(h))
