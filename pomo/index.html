@@ -133,7 +133,8 @@ body::before{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset
 .ringbar.mini b{font-size:13px}.ringbar.mini span:has(>button){display:none!important}
 body:has(.modal:not([hidden])) .ringbar:not(.mini),body:has(#detail:not([hidden])) .ringbar:not(.mini){top:auto;bottom:0;padding-top:10px;padding-bottom:calc(10px + env(safe-area-inset-bottom,0px));animation:none}
 .ringbar:not(.mini){top:var(--rbTop,0px)}
-.acctdlg .box{max-width:440px}.acctdlg h3{font-family:var(--display);margin:0;font-size:18px}
+.acctdlg .box{max-width:440px}
+.tcell .dn em.lt{color:var(--pri1)}.acctdlg h3{font-family:var(--display);margin:0;font-size:18px}
 .logindlg .box{max-width:400px}.logindlg h3{font-family:var(--display);margin:0;font-size:19px}.logindlg form{display:flex;flex-direction:column;gap:10px}.logindlg #lgSubmit{padding:10px}
 .gbtn{width:100%;padding:10px;gap:10px;font-weight:600}.lgor{display:flex;align-items:center;gap:10px;font-size:12px;color:var(--muted);margin:14px 0 4px}.lgor::before,.lgor::after{content:"";flex:1;border-top:1px solid var(--line)}
 .lgnote{font-size:12.5px;color:var(--muted);margin:0;background:var(--sunk);padding:8px 10px;border-radius:10px}.lgerr{margin:0;color:var(--pri1);font-size:13px}
@@ -2331,7 +2332,7 @@ function tcGInfo(e,mode){const it=e.kind==='task'?taskById(e.id):e.kind==='revie
 /* rows for one day: plain chips, or group headers (+ their chips when opened); `lim` caps headers/chips shown */
 function tcRows(k,es,lim){const mode=S.calGroup||'none',min=+S.calGroupMin||4;
   if(mode==='none'||es.length<min){const h=es.slice(0,lim).map(tcChipH).join(''),rest=es.slice(lim),rn=rest.filter(e=>!e.done&&(!e.proj||e.repProj)).length,rx=rest.length-rn;return h+(rest.length?`<span class="cmore">ほか${rn}件${rx?`（済・仮 ${rx}）`:''}</span>`:'')}
-  const gs=new Map();es.forEach(e=>{const g=tcGInfo(e,mode);if(!gs.has(g.k))gs.set(g.k,Object.assign(g,{es:[]}));gs.get(g.k).es.push(e)});
+  const gs=new Map();es.forEach(e=>{const g=e.late?{k:'_late',lb:'遅れ',col:'var(--pri1)'}:tcGInfo(e,mode);if(!gs.has(g.k))gs.set(g.k,Object.assign(g,{es:[]}));gs.get(g.k).es.push(e)});
   const arr=[...gs.values()];let h='';arr.slice(0,lim).forEach(g=>{const id=k+'|'+g.k,op=tcOpenG.has(id),open=g.es.filter(e=>!e.done),dn=g.es.length-open.length,cnt=open.filter(e=>!e.proj||e.repProj).length,pj=open.length-cnt;
     const mins=open.reduce((a,e)=>a+(e.kind==='task'&&taskById(e.id)?taskMin(taskById(e.id)):e.kind==='review'?rvMin():(+e.min||0)),0);
     h+=`<span class="cgrp${op?' open':''}" data-cg="${esc(id)}" role="button" aria-expanded="${op}" title="${esc(g.lb)}：${g.es.length}件（タップで${op?'閉じる':'広げる'}）"><i style="background:${g.col}"></i><span class="gl">${esc(g.lb)} ${cnt}件${dn||pj?`（${[dn?'済'+dn:'',pj?'仮'+pj:''].filter(Boolean).join('・')}）`:''}${mins>=1?` ${fmtHM(mins)}`:''}</span><span class="gs">${esc([...g.lb][0]||'')}${cnt}</span><b>${op?'▾':'▸'}</b></span>`;
@@ -2348,12 +2349,12 @@ function renderTaskCal(){const sm=tcSmall();tcWasSmall=sm+'|'+(window.innerWidth
         ${es.length?tcRows(k,es,999):'<span class="muted" style="font-size:12px">予定なし</span>'}</div>`}
     $('#tcal').innerHTML=h2;if(!$('#daydlg').hidden)renderTcDay();return}
   let h='月火水木金土日'.split('').map(w=>`<div class="wd">${w}</div>`).join('');
-  for(let i=0;i<weeks*7;i++){const k=addDays(start,i),d=k2d(k),es=(ents[k]||[]).concat(tcShow.s?rtEntries(k).filter(e=>k>=today||e.done):[]),open=es.filter(e=>!e.done&&(!e.proj||e.repProj)).length,evs=eventsOn(k);
+  for(let i=0;i<weeks*7;i++){const k=addDays(start,i),d=k2d(k),es=(ents[k]||[]).concat(tcShow.s?rtEntries(k).filter(e=>k>=today||e.done):[]),open=es.filter(e=>!e.done&&!e.late&&(!e.proj||e.repProj)).length,lateN=es.filter(e=>e.late&&!e.done).length,dnN=es.filter(e=>e.done).length,missN=k<today?st.tasks.filter(t=>!t.completed&&t.due===k&&(!t.repeat||t.repeat==='none')).length+st.reviews.filter(r=>!r.paused&&r.due===k).length:0,evs=eventsOn(k);
     h+=`<div class="tcell${!sm&&d.getMonth()!==mo-1?' out':''}${k<today?' past':''}${k===today?' today':''}${k===tcSel?' sel':''}" data-cday="${k}" role="button" tabindex="0" aria-label="${fmtDay(k)} 予定${open}件">
-      <span class="dn">${d.getDate()}${open?`<em>${open}件</em>`:''}</span>${goalsOn(k).map(g=>`<span class="cev goal" data-gid="${g.id}" title="${esc(LVL[g.level]+'目標：'+g.title)}（タップで編集）">◎${esc(g.title)}</span>`).join('')}${msOn(k).map(({g,m})=>`<span class="cev goal ms" data-gid="${g.id}" title="${esc('段階：'+m.t+'（'+g.title+'）')}（タップで編集）">${m.done?'✓':'▷'}${esc(m.t)}</span>`).join('')}${evs.map(v=>`<span class="cev ${v.type}" data-evid="${v.id}" title="${esc(v.title)}（タップで編集）">${esc(v.title)}</span>`).join('')}
+      <span class="dn">${d.getDate()}${open?`<em>${open}件</em>`:''}${lateN?`<em class="lt" title="前の日から繰り越した遅れ">遅れ${lateN}</em>`:''}${missN?`<em class="lt" title="この日の予定のうち、終わらずに今日へ繰り越したもの">${narrow?'未':'できなかった'}${missN}</em>`:''}${k<today&&!open&&dnN?`<em>済${dnN}</em>`:''}</span>${goalsOn(k).map(g=>`<span class="cev goal" data-gid="${g.id}" title="${esc(LVL[g.level]+'目標：'+g.title)}（タップで編集）">◎${esc(g.title)}</span>`).join('')}${msOn(k).map(({g,m})=>`<span class="cev goal ms" data-gid="${g.id}" title="${esc('段階：'+m.t+'（'+g.title+'）')}（タップで編集）">${m.done?'✓':'▷'}${esc(m.t)}</span>`).join('')}${evs.map(v=>`<span class="cev ${v.type}" data-evid="${v.id}" title="${esc(v.title)}（タップで編集）">${esc(v.title)}</span>`).join('')}
       ${tcRows(k,es,maxc)}</div>`}
   $('#tcal').innerHTML=h;if(!$('#daydlg').hidden)renderTcDay()}
-function rtEntries(k){const dn=(st.plan.rtDone||{})[k]||[];return routinesOn(k).map(r=>({key:'rt:'+r.id+':'+k,kind:'rt',ty:'rt',title:r.title+(r.amt?' '+r.amt:''),col:'var(--short)',done:dn.includes(r.id)}))}
+function rtEntries(k){const dn=(st.plan.rtDone||{})[k]||[];return routinesOn(k).map(r=>({key:'rt:'+r.id+':'+k,kind:'rt',ty:'rt',title:r.title+(r.amt?' '+r.amt:''),min:+r.min||0,col:'var(--short)',done:dn.includes(r.id)}))}
 function renderTcDay(){const k=tcSel,today=todayKey(),es=(tcEntries(k,k)[k]||[]),rts=rtEntries(k),evs=eventsOn(k);const real=es.filter(e=>e.real),reps=es.filter(e=>e.repProj),proj=es.filter(e=>e.proj&&!e.repProj),done=es.filter(e=>e.done);
   [...tcPicked].forEach(x=>{if(!real.some(e=>e.key===x))tcPicked.delete(x)});
   const row=e=>{const t=e.kind==='task'?taskById(e.id):null,it=e.kind==='review'?rvById(e.id):null;let sub=[];
@@ -2985,7 +2986,7 @@ function weekHTML(off){const w=weekSummary(off),p=weekSummary(off-1);const diff=
       <div><b>${w.days}日</b><span>学習した日 ${diff(w.days,p.days)}</span></div><div><b>${w.pom}</b><span>ポモ ${diff(w.pom,p.pom)}</span></div>
       <div><b>${w.goal?Math.round(w.min/w.goal*100)+'%':'—'}</b><span>週の目標（${S.weeklyGoalH}時間）</span></div>
       <div><b>${w.tasks}</b><span>終えたタスク ${diff(w.tasks,p.tasks)}</span></div><div><b>${w.rv}</b><span>終えた復習 ${diff(w.rv,p.rv)}</span></div>
-      <div><b>${fmtMin(w.over/60)}</b><span>休憩の超過 ${diff(Math.round(w.over/60),Math.round(p.over/60),v=>v+'分')}</span></div><div><b>${w.wt}本</b><span>枯れた木</span></div></div>
+      <div><b>${fmtMin(w.over/60)}</b><span>休憩の超過（週の合計） ${diff(Math.round(w.over/60),Math.round(p.over/60),v=>v+'分')}</span></div><div><b>${w.wt}本</b><span>枯れた木</span></div></div>
     ${ent.length?`<div class="pd">${ent.map(([k,v])=>{const bk=book(k),c=k==='_'?'var(--muted)':bookColor(bk);return `<div class="pdr"><span class="n"><i style="background:${c}"></i><span>${esc(k==='_'?'教材なし':(bk||{title:'削除した教材'}).title)}</span></span><span class="v">${fmtMin(v)}</span><span class="b"><i style="width:${(v/ent[0][1]*100).toFixed(1)}%;background:${c}"></i></span></div>`}).join('')}</div>`:'<div class="empty" style="padding:6px">この週の記録はありません</div>'}
     <div class="muted" style="font-size:12px;margin-top:10px">${p.min||w.min?`先週（${fmtDay(p.a)}〜）と比べた増減を表示しています。`:''}</div>`}
 let wkOff=0;
@@ -3088,8 +3089,8 @@ function clearCur(t){if(T.taskId!==t.id)return;T.taskId=null;if(!(T.running&&T.m
 function ddToday(){const d=(st.plan.dd||{})[todayKey()];return d&&d.at?d:null}
 function fmtClock(m){m=((Math.round(m)%1440)+1440)%1440;return pad(Math.floor(m/60))+':'+pad(m%60)}
 function ddItems(day){const today=todayKey();day=day||today;const es=(tcEntries(day,day)[day]||[]).filter(e=>!e.done&&!e.late&&(e.real||e.repProj));const seen=new Set(),out=[];
-  for(const e of es){const k=(e.kind==='task'?'t:':'r:')+e.id;if(seen.has(k))continue;seen.add(k);const t=e.kind==='task'?taskById(e.id):null;out.push({k,title:e.kind==='review'?'復習: '+e.title:e.title,min:t?(taskMin(t)||(t.est||1)*S.focus):5,minTxt:t&&t.minPlan&&!t.completed?minText(t):''})}
-  {const rv=out.filter(x=>x.k.startsWith('r:'));if(rv.length>=3){const at=out.indexOf(rv[0]);const rest=out.filter(x=>!x.k.startsWith('r:'));rest.splice(at,0,{k:'rg',title:`復習 ${rv.length}件`,min:rv.length*5});out.length=0;out.push(...rest)}}
+  for(const e of es){const k=(e.kind==='task'?'t:':'r:')+e.id;if(seen.has(k))continue;seen.add(k);const t=e.kind==='task'?taskById(e.id):null;out.push({k,title:e.kind==='review'?'復習: '+e.title:e.title,min:t?(taskMin(t)||(t.est||1)*S.focus):rvMin(),minTxt:t&&t.minPlan&&!t.completed?minText(t):''})}
+  {const rv=out.filter(x=>x.k.startsWith('r:'));if(rv.length>=3){const at=out.indexOf(rv[0]);const rest=out.filter(x=>!x.k.startsWith('r:'));rest.splice(at,0,{k:'rg',title:`復習 ${rv.length}件`,min:rv.length*rvMin()});out.length=0;out.push(...rest)}}
   const done=(st.plan.rtDone||{})[day]||[];routinesOn(day).filter(r=>!done.includes(r.id)).forEach(r=>out.push({k:'rt:'+r.id,title:r.title+(r.amt?' '+r.amt:''),min:+r.min||0}));
   return out}
 function ddSort(arr,keyf){const d=ddToday();if(!d||!d.order)return arr;const o=d.order;return arr.slice().sort((a,b)=>{const ia=o.indexOf(keyf(a)),ib=o.indexOf(keyf(b));return (ia<0?999:ia)-(ib<0?999:ib)})}
@@ -3109,11 +3110,11 @@ function openDandori(auto,mode){mode=mode||ddMode();const today=todayKey(),day=m
     ${nMin?`<div class="cheatbox">疲れている日は <button type="button" class="btn sm" id="dd_low">今日は全部最低ラインにする（${nMin}件）</button><small class="muted">　残りは次の勉強日に下書きで回します</small></div>`:''}
     <label class="f">最初の一歩（すぐ取りかかれる行動を1つ）<input id="dd_first" maxlength="60" value="${esc(prev.first||'')}" placeholder="例: 机に座って単語帳を開き、タイマーを押す"></label>
     <div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn accent" id="dd_save">${mode==='tomorrow'?'明日はこの順で':'この順で始める'}</button>${auto?'<button class="btn" id="dd_skip">今日はしない</button>':''}</div>
-    <div class="muted" style="font-size:12px">朝（〜17時）は今日、夕方以降は明日の段取りです。自動で出すタイミングは設定で選べます（朝と夜／朝だけ／夜だけ／出さない）。</div>`,()=>{
+    <div class="muted" style="font-size:12px">朝（〜17時）は今日、夕方以降は明日の段取りです。自動で出すのは、15時までにアプリを開いたとき（今日の分）と、17時以降に開いたとき（明日の分）の、それぞれ1日1回です。すでに段取りした日・「今日はしない」を押した日・この端末で一度出た日・タイマーが動いているときや、ほかの画面を開いているときは出ません。設定で選べます（朝と夜／朝だけ／夜だけ／出さない）。</div>`,()=>{
     const sync=()=>$$('#dd_list [data-k]').forEach(li=>{const v=li.querySelector('input').value;if(v)by[li.dataset.k]=v;else delete by[li.dataset.k]});
     const draw=()=>{const n=new Date();let tm=mode==='tomorrow'?(by[items[0]&&items[0].k]?0:8*60):n.getHours()*60+n.getMinutes();if(mode==='tomorrow')tm=8*60;const ends=items.map(x=>(tm+=x.min,tm));
       $('#dd_list').innerHTML=items.length?`<ol class="ddl">${items.map((x,i)=>`<li data-k="${x.k}"><span class="ddn">${i+1}</span><span class="ddt">${esc(x.title)}<small class="muted">${x.min?'約'+fmtMin(Math.round(x.min)):''}${x.minTxt?'・最低 '+esc(x.minTxt):''}</small></span><input type="time" value="${by[x.k]||''}" aria-label="何時メドで終える"><span class="ddmv"><button type="button" class="ia" data-up="${i}" aria-label="上へ"${i?'':' disabled'}>↑</button><button type="button" class="ia" data-dn="${i}" aria-label="下へ"${i<items.length-1?'':' disabled'}>↓</button></span></li>`).join('')}</ol>
-        <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:6px"><small class="muted">${mode==='tomorrow'?'8時から':'今から'}順に進めると最後は ${fmtClock(ends[ends.length-1])} ごろ${late.length||lateRv?`（遅れている予定 ${late.length+lateRv}件の分は含みません）`:''}</small><button type="button" class="btn sm" id="dd_auto">目安の時刻を入れる</button></div>`:`<div class="muted">${mode==='tomorrow'?'明日':'今日'}の予定はまだありません。</div>`;
+        <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:6px"><small class="muted">${mode==='tomorrow'?'8時から':'今から'}順に進めると最後は ${fmtClock(ends[ends.length-1])} ごろ・合計 約${fmtHM(items.reduce((a,x)=>a+(+x.min||0),0))}${(ch=>ch?`（うち勉強以外のタスク 約${fmtHM(ch)}。計画表の予定の時間には含みません）`:'')(items.filter(x=>x.k.startsWith('t:')&&(t=>t&&!isStudy(t))(taskById(x.k.slice(2)))).reduce((a,x)=>a+(+x.min||0),0))}${late.length||lateRv?`（遅れている予定 ${late.length+lateRv}件の分は含みません）`:''}</small><button type="button" class="btn sm" id="dd_auto">目安の時刻を入れる</button></div>`:`<div class="muted">${mode==='tomorrow'?'明日':'今日'}の予定はまだありません。</div>`;
       const au=$('#dd_auto');if(au)au.onclick=()=>{items.forEach((x,i)=>by[x.k]=fmtClock(Math.ceil(ends[i]/5)*5));draw()}};
     draw();
     $('#dd_mode').onclick=e=>{const x=e.target.closest('[data-m]');if(!x||x.dataset.m===mode)return;openDandori(false,x.dataset.m)};
@@ -3353,7 +3354,7 @@ function taskMin(t){return taskMinX(t).m}
 function dayEst(es){return (es||[]).some(e=>{if(e.done)return false;if(e.kind==='task'){const t=taskById(e.id);return t&&t.source==='plan'&&taskMinX(t).est}return e.kind==='review'&&rvMinInfo().est})}
 function routinesOn(d){if(dayType(d)==='off')return [];const wd=k2d(d).getDay();return (st.plan.routines||[]).filter(r=>(r.days||[]).includes(wd)&&(!r.since||d>=r.since))}
 function capOn(d){const m=+(st.plan.dayMin||[])[k2d(d).getDay()]||0;if(!m)return null;const t=dayType(d);return t==='off'?0:t==='light'?Math.round(m/2):m}
-function loadOf(d,ents){let m=0;for(const e of ents){if(e.done)continue;if(e.kind==='task'){const t=taskById(e.id);if(t)m+=taskMin(t)}else if(e.kind==='review')m+=rvMin();else if(e.kind==='rt')m+=+e.min||0;else if(e.kind==='gen')m+=e.min||0}return m}
+function loadOf(d,ents){let m=0;for(const e of ents){if(e.done||e.late)continue;if(e.kind==='task'){const t=taskById(e.id);if(t)m+=taskMin(t)}else if(e.kind==='review')m+=rvMin();else if(e.kind==='rt')m+=+e.min||0;else if(e.kind==='gen')m+=e.min||0}return m}
 
 /* --- planner data (with draft) --- */
 let pd=Object.assign({moves:{},dels:[],adds:[]},(st.plan&&st.plan.pd)||LS.get('pdraft',{}));
@@ -3454,7 +3455,7 @@ function applyAhead(b,mode){const a=aheadInfo(b);if(!a)return;const snap=snapsho
 function promptAhead(bid){const b=book(bid),a=aheadInfo(b);if(!a||!$('#detail').hidden||!$('#modal').hidden||!$('#rvdlg').hidden)return;
   openDrawer(`<div class="dh"><h3>予定より先に進みました</h3><button class="btn" id="pclose">閉じる</button></div>
     <div>${esc(aheadText(b,a))}</div><div class="muted" style="font-size:12.5px">終わっている予定は完了にし、一部終わっている予定は残りの範囲に縮めます。空いた分をどうしますか？</div>
-    <div class="ocopts"><button data-ah="pull">前に寄せる（早く終える）<small>後ろの予定を空いた日に詰めます</small></button><button data-ah="keep">そのまま（予備を増やす）<small>予定の日は変えず、量だけ減らします</small></button><button data-ah="later">あとで決める<small>計画表の「計画の点検」に残ります</small></button></div>`,()=>{
+    <div class="ocopts"><button data-ah="pull">前に寄せる（早く終える）<small>後ろの予定を空いた日に詰めます</small></button><button data-ah="keep">日はそのまま（1日の量を減らす）<small>予定の日は変えず、量だけ減らします。予備の日数は変わりません</small></button><button data-ah="later">あとで決める<small>計画表の「計画の点検」に残ります</small></button></div>`,()=>{
     $('#drawer').querySelector('.ocopts').onclick=e=>{const x=e.target.closest('[data-ah]');if(!x)return;closeDrawer();if(x.dataset.ah!=='later')applyAhead(b,x.dataset.ah)}},'ahead')}
 function offOverlaps(from,to){const today=todayKey();return st.tasks.filter(t=>!t.completed&&t.due&&t.due>=from&&t.due<=to&&t.due>=today&&(!t.repeat||t.repeat==='none')&&dayType(t.due)==='off')}
 function shiftOffTasks(list){const groups={};list.forEach(t=>{const k=(t.planBook||'_')+'|'+(t.planKind||'n');(groups[k]=groups[k]||[]).push(t)});let n=0;
@@ -3501,7 +3502,7 @@ function planCheckHTML(){const today=todayKey();if(LS.get('pcAck','')===today)re
   goalsToClose().forEach(g=>rows.push(row(`目標の日を過ぎました：${esc(g.title)}（${md(g.due)}）`,'結果の記録・振り返り・残った予定と教材の後片付けをまとめてできます',`<button class="btn sm accent" data-pc="close:${g.id}">締めくくる</button>`)));
   const late=lateTasks();if(late.length&&LS.get('lateAck','')!==today){const pl=late.filter(t=>t.source==='plan').length,bd=nextBufDays(null,today,1,true)[0];
     rows.push(row(`遅れている予定 ${late.length+lateRvN()}件${lateRvN()?`（うち復習 ${lateRvN()}件）`:''}`,(pl?`うち計画のタスク ${pl}件`:'')+(bd?`・次の予備日（${md(bd)}）の空き 約${fmtMin(Math.max(0,bufRoom(bd)))}`:'・近くの予備日に空きがありません'),`${bd?`<button class="btn sm accent" data-catch="buf">週の予備日（${mdw(bd)}）に回す</button>`:''}${pl?`<button class="btn sm" data-catch="redo">残りの日に割り振り直す</button><button class="btn sm" data-catch="shift">全部を後ろへずらす</button>`:''}${stageLateBtns(late,'data-catch')}<button class="btn sm" data-catch="today">今日まとめてやる</button>`))}
-  st.books.filter(b=>b.status==='active'&&b.sched).forEach(b=>{const a=aheadInfo(b);if(a)rows.push(row('予定より先に進んでいます',esc(aheadText(b,a)),`<button class="btn sm accent" data-pc="pull:${b.id}">前に寄せる</button><button class="btn sm" data-pc="keep:${b.id}">そのまま（予備を増やす）</button>`))});
+  st.books.filter(b=>b.status==='active'&&b.sched).forEach(b=>{const a=aheadInfo(b);if(a)rows.push(row('予定より先に進んでいます',esc(aheadText(b,a)),`<button class="btn sm accent" data-pc="pull:${b.id}">前に寄せる</button><button class="btn sm" data-pc="keep:${b.id}">日はそのまま（量を減らす）</button>`))});
   const ov=offOverlaps(today,addDays(today,90));if(ov.length)rows.push(row(`勉強しない日に入っている予定 ${ov.length}件`,[...new Set(ov.map(t=>t.due))].sort().slice(0,6).map(md).join('・'),`<button class="btn sm accent" data-pc="offshift">後ろへずらす</button><button class="btn sm" data-pc="offbuf">週の予備日に回す</button>`));
   st.books.filter(b=>b.status==='active'&&b.sched&&!b.sched.genSig&&st.tasks.some(t=>t.source==='plan'&&t.planBook===b.id&&!t.completed)).forEach(b=>{b.sched.genSig=genSig(b);save(true)});
   {const dr=st.books.filter(b=>b.status==='active'&&b.sched&&driftReasons(b).length);if(dr.length>=2)rows.push(row(`計画とずれている教材 ${dr.length}冊`,esc(dr.map(b=>b.title).join('・')),`<button class="btn sm accent" data-pc="regenall">まとめて作り直す</button>`))}
@@ -3875,7 +3876,7 @@ function renderPlBooks(){const subs=[...st.subjects.map(p=>({id:p.id,name:p.name
       <div style="display:flex;gap:6px;flex-wrap:wrap"><button class="btn sm" data-psbook="${sb.id}">＋ この科目に教材を追加</button><button class="btn sm" data-pspast="${sb.id}">＋ 過去問・模試</button></div></div>`}).join(''):'<div class="empty">まだ科目（カテゴリー）がありません。「＋ 科目を追加」から作れます。</div>'}`}
 function renderPlRoutine(){const rs=st.plan.routines||[];
   $('#pl-routine').innerHTML=`<div class="ph"><h2><span class="stepn">4</span>定番の学習</h2><button class="btn sm" id="rtAdd">＋ 追加</button></div>
-    <div class="muted" style="font-size:12.5px;margin:-4px 0 8px">教材の範囲とは別に、決まった曜日にやること（間違い直しノート、入試演習など）。計画表の各日に載ります。</div>
+    <div class="muted" style="font-size:12.5px;margin:-4px 0 8px">教材の範囲とは別に、決まった曜日にやること（間違い直しノート、入試演習など）。計画表の各日に載ります。教材の計画（範囲を期限から逆算して配るもの）と違い、量は決まらず「その曜日に毎回やること」です。時間の目安を入れると、計画表・カレンダー・段取りの時間に入ります。</div>
     ${rs.length?`<ul class="memos" style="margin:0">${rs.map(r=>`<li class="memo" data-rt="${r.id}" style="cursor:pointer"><span>${esc(r.title)}${r.amt?` <span class="muted">${esc(r.amt)}</span>`:''}<small>${daysTxt(r.days||[])||'曜日なし'}${r.min?`・約${fmtMin(r.min)}`:''}</small></span><span class="muted" style="font-size:12px">${ICON.pen.replace('class="pen"','style="width:16px;height:16px"')}</span></li>`).join('')}</ul>`:'<div class="empty" style="padding:8px">まだありません</div>'}`}
 function renderPlTime(){const dm=st.plan.dayMin||[],today=todayKey(),evs=(st.plan.events||[]).slice().sort((a,b)=>a.date<b.date?-1:1),up=evs.filter(e=>(e.end||e.date)>=addDays(today,-7)),old=evs.length-up.length;
   $('#pl-time').innerHTML=`<div class="ph"><h2><span class="stepn">3</span>予定と使える時間</h2></div>
@@ -4240,7 +4241,7 @@ document.addEventListener('contextmenu',e=>{if(e.target.closest('.pitem[data-pdr
 /* --- export (PDF / Excel) --- */
 function goalLines(at){const ref=at>todayKey()?at:todayKey(),pickL=lv=>st.goals.filter(g=>effLevel(g,ref)===lv&&(!g.due||g.due>=at)).sort(goalSort);
   return ['long','mid','short'].map(lv=>[LVL[lv]+'目標',pickL(lv).map(g=>g.title+(g.due?`（${md(g.due)}${lv!=='long'?`・あと${Math.max(0,daysBetween(at,g.due))}日`:''}）`:'')+lvTag(g,ref)+(gMetric(g)?`［${gMetricText(g)}］`:'')).join(' ／ ')])}
-function planMin(d,es){let m=0;for(const e of es){if(e.proj&&!e.repProj)continue;if(e.kind==='task'){const t=taskById(e.id);if(t)m+=taskMin(t)}else if(e.kind==='review')m+=rvMin();else if(e.kind==='rt')m+=+e.min||0}return m}
+function planMin(d,es){let m=0;for(const e of es){if(e.proj&&!e.repProj)continue;if(e.late)continue;if(e.kind==='task'){const t=taskById(e.id);if(t)m+=taskMin(t)}else if(e.kind==='review')m+=rvMin();else if(e.kind==='rt')m+=+e.min||0}return m}
 const shRgOpen=new Set();
 function planLook(b){const tg=bookTarget(b),ts=st.tasks.filter(t=>t.source==='plan'&&t.planBook===b.id&&!t.completed&&t.due);if(!ts.length)return '—';const last=ts.reduce((a,t)=>t.due>a?t.due:a,'');const late=ts.filter(t=>t.due<todayKey()).length;
   if(tg&&last>tg)return `△ 予定が期限を${daysBetween(tg,last)}日過ぎています`;return late?`△ 遅れている予定 ${late}件`:`○ 期限内に予定済み（最後 ${md(last)}）`}
@@ -4707,7 +4708,7 @@ function sheetData(rg,live){const today=todayKey(),DS=dayStats();const [from,to]
       if(live)pd.adds.filter(a=>a.date===d).forEach(a=>es.push({t:'（下書き）'+a.title,key:'add:'+a.id,ty:'dr',draft:true}));
       const all=(items[d]||[]).filter(e=>!(e.proj&&!e.repProj)&&!e.late&&(o.todo||e.ty!=='t')),tot=all.length,dn=all.filter(e=>e.done).length,act=(DS[d]||{}).min||0,pm=planMin(d,items[d]||[]);
       const cap=capOn(d),capT=(pm&&cap!=null?` / ${fmtHM(cap)}${pm>cap+1?' ⚠':''}`:'')+(pm&&d>=today&&dayEst(items[d]||[])?'（見積もり中）':'');
-      const stat=d<today?[act?`実績 ${fmtHM(act)}`:'実績 0:00',tot?`達成 ${dn}/${tot}`:''].filter(Boolean).join('・'):d===today?[act?`実績 ${fmtHM(act)}`:'実績 0:00',tot?`達成 ${dn}/${tot}（今日の分。復習・定番を含み、遅れは含まない）`:'',pm&&cap!=null?`予定 約${fmtHM(pm)}${capT}`:''].filter(Boolean).join('・'):pm?`予定 約${fmtHM(pm)}${capT}`:'';
+      const stat=d<today?[act?`実績 ${fmtHM(act)}`:'実績 0:00',tot?`達成 ${dn}/${tot}`:''].filter(Boolean).join('・'):d===today?[act?`実績 ${fmtHM(act)}`:'実績 0:00',tot?`達成 ${dn}/${tot}（今日の分。復習・定番を含み、遅れは含まない）`:'',pm?`予定 約${fmtHM(pm)}${capT}`:'',(n=>n?`遅れ ${n}件は別（予定の時間に含めない）`:'')((items[d]||[]).filter(e=>e.late&&!e.done).length)].filter(Boolean).join('・'):pm?`予定 約${fmtHM(pm)}${capT}`:'';
       days.push({d,head:'○'+mdw(d),ev:[...goalsOn(d).map(g=>`◎${g.title}（${LVL[effLevel(g,d>today?d:today)]}目標）`),...msOn(d).map(({g,m})=>`${m.done?'✓':'▷'}${m.t}`),...eventsOn(d).map(e=>e.title+(e.type!=='note'&&e.type!=='cheat'?`（${EVT[e.type]}）`:'')),...(isWeekBuf(ALLB,d)&&!isCheat(d)?['（週の予備日）']:[])].join('・'),evl:[...goalsOn(d).map(g=>({gid:g.id,t:`◎${g.title}（${LVL[g.level]}目標）`})),...msOn(d).map(({g,m})=>({gid:g.id,t:`${m.done?'✓':'▷'}${m.t}`})),...eventsOn(d).map(e=>({id:e.id,t:e.title+(e.type!=='note'&&e.type!=='cheat'?`（${EVT[e.type]}）`:'')})),...(isWeekBuf(ALLB,d)&&!isCheat(d)?[{plain:1,t:'（週の予備日）'}]:[])],items:es,tot,dn,act,pm,stat})}
     const bufl=(st.goals||[]).filter(g=>!isSample(g)).map(g=>[g,goalBuf(g)]).filter(x=>x[1]);
     const pd2=days.filter(x=>x.d<=today),wt=pd2.reduce((a,x)=>a+x.tot,0),wd=pd2.reduce((a,x)=>a+x.dn,0),wa=days.reduce((a,x)=>a+x.act,0),wp=days.reduce((a,x)=>a+x.pm,0);
@@ -4753,6 +4754,27 @@ const libP={};
 function loadLib(k){return libP[k]||(libP[k]=new Promise((res,rej)=>{const s=document.createElement('script');s.src=LIBS[k];s.onload=()=>res();s.onerror=()=>{delete libP[k];rej(new Error('load '+k))};document.head.appendChild(s)}))}
 if(window.PomoCloud&&new URLSearchParams(location.search).get('import')==='sched'){history.replaceState(null,'',location.pathname);PomoCloud.ready.then(()=>setTimeout(()=>importSched(true),1200))}
 /*@cloud*/
+// the today total says when a filter is on
+{const _rt2=renderTasks;renderTasks=function(){_rt2.apply(this,arguments);try{const el=$('#todaySum');if(el&&el.textContent&&tKind!=='all')el.textContent+='（種類の絞り込みに関係なく今日の全部。下の「残り見積」は表示中の分）'}catch(z){}}}
+// the number of 解き直し questions follows progress, so every screen shows the same number
+{const _ap=applyProgress;applyProgress=function(s){const r=_ap.apply(this,arguments);try{const b=s&&book(s.book);if(b&&b.sched)syncRetry(b)}catch(z){}return r}}
+setTimeout(()=>{try{let ch=false;st.books.forEach(b=>{if(b.status!=='active'||!b.sched)return;const ts=st.tasks.filter(t=>t.planBook===b.id&&!t.completed&&t.plan&&t.plan.type==='retry'),bf=ts.map(t=>t.title+'|'+t.plan.n).join();syncRetry(b);if(ts.map(t=>t.title+'|'+t.plan.n).join()!==bf)ch=true});if(ch){save(true);renderAll()}}catch(z){}},1500);
+// 「前ほど多く」 never goes back up from rounding (8→7→8 becomes 8→8→7)
+{const _gna=genNewAmt;genNewAmt=function(b){const r=_gna.apply(this,arguments);try{const sc=b.sched||{};if(sc.dist!=='front'||r.err||bSegs(b)||!r.tasks||r.tasks.length<3)return r;const ts=r.tasks,isR=ts[0].plan.type==='range',am=ts.map(t=>isR?t.plan.to-t.plan.from+1:+t.plan.amt||0),mx=+sc.max||Infinity;let ch=false;
+  for(let k=0;k<ts.length*4;k++){let moved=false;for(let i=1;i<am.length;i++)if(am[i]===am[i-1]+1&&am[i-1]+1<=mx){am[i]--;am[i-1]++;moved=ch=true}if(!moved)break}
+  if(!ch)return r;let pos=isR?ts[0].plan.from-1:0;const mpu=bookMpu(b);ts.forEach((t,i)=>{if(isR){t.plan={type:'range',from:pos+1,to:pos+am[i]};pos+=am[i]}else t.plan={type:'amount',amt:am[i]};t.est=mpu?Math.max(1,Math.round(am[i]*mpu/S.focus)):1;t.title=autoTitle(t)})}catch(z){}return r}}
+// the book's details show the plan's dates (and if they contradict each other)
+{const _ob=openBook;openBook=function(id){const r=_ob.apply(this,arguments);try{const b=book(id),hd=$('#drawer .bhead');if(b&&b.sched&&hd){const sc=b.sched,tg=bookTarget(b),stt=sc.start||'';hd.insertAdjacentHTML('afterend',`<div class="muted" id="b_dates" style="font-size:12.5px;margin:6px 0">計画：${stt?md(stt)+' から':'今日から'}・期限 ${tg?mdw(tg):'なし'}${sc.max?`・1日の上限 ${sc.max}${b.unit==='%'?'%':b.unit}`:''}${stt&&tg&&stt>tg?' <b style="color:var(--pri1)">⚠ 始める日が期限より後です（計画で直せます）</b>':''}</div>`)}}catch(z){}return r}}
+// 段取り: put the reviews first in one go
+{const isRv=k=>k==='rg'||k.startsWith('r:')||(k.startsWith('t:')&&(t=>!!t&&(t.planKind==='rv'||!!(t.plan&&(t.plan.type==='retry'||t.plan.lap>1))))(taskById(k.slice(2))));
+ const _odd=openDandori;openDandori=function(){const r=_odd.apply(this,arguments);try{const l=$('#dd_list');if(r!==false&&l&&!$('#dd_rvtop')&&$$('#dd_list [data-k]').some(x=>isRv(x.dataset.k)))l.insertAdjacentHTML('beforebegin','<div style="margin-bottom:6px"><button type="button" class="btn sm" id="dd_rvtop">復習を先頭へ</button></div>')}catch(z){}return r};
+ document.addEventListener('click',e=>{if(e.target.id!=='dd_rvtop')return;for(let g=0;g<5000;g++){const lis=$$('#dd_list [data-k]'),ks=lis.map(x=>x.dataset.k);let i=-1;for(let j=1;j<ks.length;j++)if(isRv(ks[j])&&!isRv(ks[j-1])){i=j;break}if(i<0)break;const up=lis[i].querySelector('[data-up]');if(!up)break;up.click()}toast('復習を先頭にまとめました（「この順で」で決まります）')})}
+// plan dialog: what the days are, and that saving alone does not rebuild
+{const _bx=bpExtra;bpExtra=function(){_bx.apply(this,arguments);try{const el=$('#bp_warn2'),b=book(window.__bpId);if(!el||!b||!b.sched)return;let x=$('#bp_note2');if(!x){x=document.createElement('div');x.id='bp_note2';x.className='muted';x.style.cssText='font-size:12px;margin-top:4px';el.after(x)}
+  const tg=($('#bp_target')||{}).value||bookTarget(b),stt=($('#bp_start')||{}).value||genStartDefault(),tmp=Object.assign({},b,{sched:Object.assign({},b.sched,{target:tg||b.sched.target})}),out=[];
+  if(tg&&stt<=tg&&!stageMode(tmp)){const bt=bufTarget(tmp,stt)||tg;let n=0;for(let d=stt,i=0;d<=bt&&i<800;d=addDays(d,1),i++)if(bw(tmp,d)>0)n++;out.push(`新しい範囲を入れるのは ${md(stt)}〜${md(bt)} のうち ${n}日です${bt<tg?`（${md(addDays(bt,1))}〜${md(tg)} の ${daysBetween(bt,tg)}日は予備）`:''}。勉強しない曜日と週の予備日には入りません`)}
+  if(st.tasks.some(t=>t.source==='plan'&&t.planBook===b.id&&!t.completed))out.push('保存しても、作ってある予定はそのままです。設定を変えて保存すると、作り直すかどうかを聞きます');
+  x.innerHTML=out.map(esc).join('<br>')}catch(z){}}}
 // saving a plan whose start day is after the deadline is stopped
 document.addEventListener('click',e=>{if(e.target.id!=='bp_save')return;const s=$('#bp_start'),t=$('#bp_target'),w=$('#bp_startw');if(!s||!t||!s.value||!t.value||(w&&w.hidden)||s.value<=t.value)return;e.stopPropagation();e.preventDefault();toast(`いつから始めるか（${md(s.value)}）が期限（${md(t.value)}）より後です。どちらかを直してから保存してください`)},true);
 // closing the plan dialog with unsaved input asks first
@@ -5420,7 +5442,7 @@ function renderPrefs(){setTimeout(filterPrefs,0);const A={tomato:'トマト',oce
     <label class="pr"><span>長い休憩までの集中回数</span>${numI('p_interval',S.interval,2,12)}</label>
     <label class="pr"><span>休憩を自動で開始</span>${swc('p_autoBreak',S.autoBreak)}</label>
     <label class="pr"><span>集中を自動で開始<small>オンにすると休憩終了アラームは鳴り続けません</small></span>${swc('p_autoFocus',S.autoFocus)}</label>
-    <label class="pr"><span>段取りを自動で出す<small>朝は「今日の段取り」、夕方（17時〜）は「明日の段取り」（順番・何時メド・最初の一歩）</small></span>${sel('p_dandori',{both:'朝と夜',am:'朝だけ',pm:'夜だけ（前の晩に明日の分）',off:'出さない'},ddPref())}</label>
+    <label class="pr"><span>段取りを自動で出す<small>朝（15時まで）にアプリを開くと「今日の段取り」、夕方（17時〜）は「明日の段取り」を、それぞれ1日1回出します（順番・何時メド・最初の一歩）。段取り済みの日・「今日はしない」を押した日・この端末で一度出た日・タイマー動作中は出ません</small></span>${sel('p_dandori',{both:'朝と夜',am:'朝だけ',pm:'夜だけ（前の晩に明日の分）',off:'出さない'},ddPref())}</label>
     <label class="pr"><span>終了前のお知らせ</span>${sel('p_preNotice',{0:'なし',1:'残り1分',2:'残り2分',5:'残り5分'},S.preNotice)}</label></div>
   <div class="panel"><div class="ph"><h2>復習（忘却曲線）</h2><small>FSRS で次の復習日を計算</small></div>
     <label class="pr"><span>思い出せる確率の目標<small>高いほど復習が多く、確実に定着します</small></span>${sel('p_rvRetention',{'0.85':'85%（少なめ）','0.9':'90%（標準）','0.95':'95%（多め）'},String(S.rvRetention))}</label>

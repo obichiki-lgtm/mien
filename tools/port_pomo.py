@@ -822,5 +822,55 @@ document.addEventListener('click',e=>{if(e.target.id!=='bp_save')return;const s=
 const ddKeyOf=e=>e.ty==='rt'?String(e.key).split(':').slice(0,2).join(':'):e.key;
 {const _pi=planItems;planItems=function(){const out=_pi.apply(this,arguments);try{const dd=st.plan.dd||{};for(const d in out){const o=dd[d]&&dd[d].order;if(!o||!o.length)continue;const rg=o.indexOf('rg'),pos=e=>{if(e.done||e.ty==='ms')return 1e4;let i=o.indexOf(ddKeyOf(e));if(i<0&&e.ty==='r'&&rg>=0)i=rg;return i<0?999:i},ix=new Map(out[d].map((e,i)=>[e,i]));out[d].sort((a,b)=>pos(a)-pos(b)||ix.get(a)-ix.get(b))}}catch(z){}return out}}
 {const _di=ddItems;ddItems=function(day){const out=_di.apply(this,arguments);try{day=day||todayKey();const o=((st.plan.dd||{})[day]||{}).order;if(o&&o.length)return out;const pl=(planItems(day,day)[day]||[]).map(ddKeyOf),fr=pl.findIndex(k=>String(k).startsWith('r:')),pos=x=>{const i=x.k==='rg'?fr:pl.indexOf(x.k);return i<0?999:i},ix=new Map(out.map((x,i)=>[x,i]));out.sort((a,b)=>pos(a)-pos(b)||ix.get(a)-ix.get(b))}catch(z){}return out}}""")
+# ---- #60-#65: third batch (numbers that differ between screens, and the rest) ----
+# 定番 have their minutes in the calendar too (the calendar was 10-20 min short of the plan sheet)
+rep("function rtEntries(k){const dn=(st.plan.rtDone||{})[k]||[];return routinesOn(k).map(r=>({key:'rt:'+r.id+':'+k,kind:'rt',ty:'rt',title:r.title+(r.amt?' '+r.amt:''),col:'var(--short)',done:dn.includes(r.id)}))}","function rtEntries(k){const dn=(st.plan.rtDone||{})[k]||[];return routinesOn(k).map(r=>({key:'rt:'+r.id+':'+k,kind:'rt',ty:'rt',title:r.title+(r.amt?' '+r.amt:''),min:+r.min||0,col:'var(--short)',done:dn.includes(r.id)}))}")
+# 段取り uses the same minutes per review as the plan sheet
+rep("min:t?(taskMin(t)||(t.est||1)*S.focus):5,","min:t?(taskMin(t)||(t.est||1)*S.focus):rvMin(),")
+rep("title:`復習 ${rv.length}件`,min:rv.length*5}","title:`復習 ${rv.length}件`,min:rv.length*rvMin()}")
+# a day's planned time leaves out late items (they were piled onto today: "24時間を超えています")
+rep("function planMin(d,es){let m=0;for(const e of es){if(e.proj&&!e.repProj)continue;","function planMin(d,es){let m=0;for(const e of es){if(e.proj&&!e.repProj)continue;if(e.late)continue;")
+rep("function loadOf(d,ents){let m=0;for(const e of ents){if(e.done)continue;","function loadOf(d,ents){let m=0;for(const e of ents){if(e.done||e.late)continue;")
+# today in the plan sheet always shows its own planned time; late ones are counted apart
+rep("pm&&cap!=null?`予定 約${fmtHM(pm)}${capT}`:''].filter(Boolean).join('・'):pm?","pm?`予定 約${fmtHM(pm)}${capT}`:'',(n=>n?`遅れ ${n}件は別（予定の時間に含めない）`:'')((items[d]||[]).filter(e=>e.late&&!e.done).length)].filter(Boolean).join('・'):pm?")
+# calendar: late items are their own group on today, and a day's header counts what its breakdown shows
+rep("const g=tcGInfo(e,mode);if(!gs.has(g.k))","const g=e.late?{k:'_late',lb:'遅れ',col:'var(--pri1)'}:tcGInfo(e,mode);if(!gs.has(g.k))")
+rep("open=es.filter(e=>!e.done&&(!e.proj||e.repProj)).length,evs=eventsOn(k);","open=es.filter(e=>!e.done&&!e.late&&(!e.proj||e.repProj)).length,lateN=es.filter(e=>e.late&&!e.done).length,dnN=es.filter(e=>e.done).length,missN=k<today?st.tasks.filter(t=>!t.completed&&t.due===k&&(!t.repeat||t.repeat==='none')).length+st.reviews.filter(r=>!r.paused&&r.due===k).length:0,evs=eventsOn(k);")
+rep("<span class=\"dn\">${d.getDate()}${open?`<em>${open}件</em>`:''}</span>","<span class=\"dn\">${d.getDate()}${open?`<em>${open}件</em>`:''}${lateN?`<em class=\"lt\" title=\"前の日から繰り越した遅れ\">遅れ${lateN}</em>`:''}${missN?`<em class=\"lt\" title=\"この日の予定のうち、終わらずに今日へ繰り越したもの\">${narrow?'未':'できなかった'}${missN}</em>`:''}${k<today&&!open&&dnN?`<em>済${dnN}</em>`:''}</span>")
+rep(".acctdlg .box{max-width:440px}",".acctdlg .box{max-width:440px}\n.tcell .dn em.lt{color:var(--pri1)}")
+# 段取り shows its total and what it includes
+rep("順に進めると最後は ${fmtClock(ends[ends.length-1])} ごろ","順に進めると最後は ${fmtClock(ends[ends.length-1])} ごろ・合計 約${fmtHM(items.reduce((a,x)=>a+(+x.min||0),0))}${(ch=>ch?`（うち勉強以外のタスク 約${fmtHM(ch)}。計画表の予定の時間には含みません）`:'')(items.filter(x=>x.k.startsWith('t:')&&(t=>t&&!isStudy(t))(taskById(x.k.slice(2)))).reduce((a,x)=>a+(+x.min||0),0))}")
+# when 段取り opens by itself
+rep("<div class=\"muted\" style=\"font-size:12px\">朝（〜17時）は今日、夕方以降は明日の段取りです。自動で出すタイミングは設定で選べます（朝と夜／朝だけ／夜だけ／出さない）。</div>","<div class=\"muted\" style=\"font-size:12px\">朝（〜17時）は今日、夕方以降は明日の段取りです。自動で出すのは、15時までにアプリを開いたとき（今日の分）と、17時以降に開いたとき（明日の分）の、それぞれ1日1回です。すでに段取りした日・「今日はしない」を押した日・この端末で一度出た日・タイマーが動いているときや、ほかの画面を開いているときは出ません。設定で選べます（朝と夜／朝だけ／夜だけ／出さない）。</div>")
+rep("<small>朝は「今日の段取り」、夕方（17時〜）は「明日の段取り」（順番・何時メド・最初の一歩）</small>","<small>朝（15時まで）にアプリを開くと「今日の段取り」、夕方（17時〜）は「明日の段取り」を、それぞれ1日1回出します（順番・何時メド・最初の一歩）。段取り済みの日・「今日はしない」を押した日・この端末で一度出た日・タイマー動作中は出ません</small>")
+# what 定番 is
+rep("計画表の各日に載ります。</div>","計画表の各日に載ります。教材の計画（範囲を期限から逆算して配るもの）と違い、量は決まらず「その曜日に毎回やること」です。時間の目安を入れると、計画表・カレンダー・段取りの時間に入ります。</div>")
+# 「そのまま」 does not add reserve days; say what it does
+rep("<button data-ah=\"keep\">そのまま（予備を増やす）<small>予定の日は変えず、量だけ減らします</small>","<button data-ah=\"keep\">日はそのまま（1日の量を減らす）<small>予定の日は変えず、量だけ減らします。予備の日数は変わりません</small>")
+rep("data-pc=\"keep:${b.id}\">そのまま（予備を増やす）","data-pc=\"keep:${b.id}\">日はそのまま（量を減らす）")
+# the weekly overrun is the week's total
+rep("<span>休憩の超過 ${diff(","<span>休憩の超過（週の合計） ${diff(")
+rep("""/*@cloud*/""","""/*@cloud*/
+// the today total says when a filter is on
+{const _rt2=renderTasks;renderTasks=function(){_rt2.apply(this,arguments);try{const el=$('#todaySum');if(el&&el.textContent&&tKind!=='all')el.textContent+='（種類の絞り込みに関係なく今日の全部。下の「残り見積」は表示中の分）'}catch(z){}}}
+// the number of 解き直し questions follows progress, so every screen shows the same number
+{const _ap=applyProgress;applyProgress=function(s){const r=_ap.apply(this,arguments);try{const b=s&&book(s.book);if(b&&b.sched)syncRetry(b)}catch(z){}return r}}
+setTimeout(()=>{try{let ch=false;st.books.forEach(b=>{if(b.status!=='active'||!b.sched)return;const ts=st.tasks.filter(t=>t.planBook===b.id&&!t.completed&&t.plan&&t.plan.type==='retry'),bf=ts.map(t=>t.title+'|'+t.plan.n).join();syncRetry(b);if(ts.map(t=>t.title+'|'+t.plan.n).join()!==bf)ch=true});if(ch){save(true);renderAll()}}catch(z){}},1500);
+// 「前ほど多く」 never goes back up from rounding (8→7→8 becomes 8→8→7)
+{const _gna=genNewAmt;genNewAmt=function(b){const r=_gna.apply(this,arguments);try{const sc=b.sched||{};if(sc.dist!=='front'||r.err||bSegs(b)||!r.tasks||r.tasks.length<3)return r;const ts=r.tasks,isR=ts[0].plan.type==='range',am=ts.map(t=>isR?t.plan.to-t.plan.from+1:+t.plan.amt||0),mx=+sc.max||Infinity;let ch=false;
+  for(let k=0;k<ts.length*4;k++){let moved=false;for(let i=1;i<am.length;i++)if(am[i]===am[i-1]+1&&am[i-1]+1<=mx){am[i]--;am[i-1]++;moved=ch=true}if(!moved)break}
+  if(!ch)return r;let pos=isR?ts[0].plan.from-1:0;const mpu=bookMpu(b);ts.forEach((t,i)=>{if(isR){t.plan={type:'range',from:pos+1,to:pos+am[i]};pos+=am[i]}else t.plan={type:'amount',amt:am[i]};t.est=mpu?Math.max(1,Math.round(am[i]*mpu/S.focus)):1;t.title=autoTitle(t)})}catch(z){}return r}}
+// the book's details show the plan's dates (and if they contradict each other)
+{const _ob=openBook;openBook=function(id){const r=_ob.apply(this,arguments);try{const b=book(id),hd=$('#drawer .bhead');if(b&&b.sched&&hd){const sc=b.sched,tg=bookTarget(b),stt=sc.start||'';hd.insertAdjacentHTML('afterend',`<div class="muted" id="b_dates" style="font-size:12.5px;margin:6px 0">計画：${stt?md(stt)+' から':'今日から'}・期限 ${tg?mdw(tg):'なし'}${sc.max?`・1日の上限 ${sc.max}${b.unit==='%'?'%':b.unit}`:''}${stt&&tg&&stt>tg?' <b style="color:var(--pri1)">⚠ 始める日が期限より後です（計画で直せます）</b>':''}</div>`)}}catch(z){}return r}}
+// 段取り: put the reviews first in one go
+{const isRv=k=>k==='rg'||k.startsWith('r:')||(k.startsWith('t:')&&(t=>!!t&&(t.planKind==='rv'||!!(t.plan&&(t.plan.type==='retry'||t.plan.lap>1))))(taskById(k.slice(2))));
+ const _odd=openDandori;openDandori=function(){const r=_odd.apply(this,arguments);try{const l=$('#dd_list');if(r!==false&&l&&!$('#dd_rvtop')&&$$('#dd_list [data-k]').some(x=>isRv(x.dataset.k)))l.insertAdjacentHTML('beforebegin','<div style="margin-bottom:6px"><button type="button" class="btn sm" id="dd_rvtop">復習を先頭へ</button></div>')}catch(z){}return r};
+ document.addEventListener('click',e=>{if(e.target.id!=='dd_rvtop')return;for(let g=0;g<5000;g++){const lis=$$('#dd_list [data-k]'),ks=lis.map(x=>x.dataset.k);let i=-1;for(let j=1;j<ks.length;j++)if(isRv(ks[j])&&!isRv(ks[j-1])){i=j;break}if(i<0)break;const up=lis[i].querySelector('[data-up]');if(!up)break;up.click()}toast('復習を先頭にまとめました（「この順で」で決まります）')})}
+// plan dialog: what the days are, and that saving alone does not rebuild
+{const _bx=bpExtra;bpExtra=function(){_bx.apply(this,arguments);try{const el=$('#bp_warn2'),b=book(window.__bpId);if(!el||!b||!b.sched)return;let x=$('#bp_note2');if(!x){x=document.createElement('div');x.id='bp_note2';x.className='muted';x.style.cssText='font-size:12px;margin-top:4px';el.after(x)}
+  const tg=($('#bp_target')||{}).value||bookTarget(b),stt=($('#bp_start')||{}).value||genStartDefault(),tmp=Object.assign({},b,{sched:Object.assign({},b.sched,{target:tg||b.sched.target})}),out=[];
+  if(tg&&stt<=tg&&!stageMode(tmp)){const bt=bufTarget(tmp,stt)||tg;let n=0;for(let d=stt,i=0;d<=bt&&i<800;d=addDays(d,1),i++)if(bw(tmp,d)>0)n++;out.push(`新しい範囲を入れるのは ${md(stt)}〜${md(bt)} のうち ${n}日です${bt<tg?`（${md(addDays(bt,1))}〜${md(tg)} の ${daysBetween(bt,tg)}日は予備）`:''}。勉強しない曜日と週の予備日には入りません`)}
+  if(st.tasks.some(t=>t.source==='plan'&&t.planBook===b.id&&!t.completed))out.push('保存しても、作ってある予定はそのままです。設定を変えて保存すると、作り直すかどうかを聞きます');
+  x.innerHTML=out.map(esc).join('<br>')}catch(z){}}}""")
 open(dst, 'w', encoding='utf-8').write(h)
 print('ok', len(h))
