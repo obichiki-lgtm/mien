@@ -2080,7 +2080,7 @@ function openStartDlg(mode){
   sdMode=mode;sdBook=T.book&&book(T.book)?T.book:null;sdTask=T.taskId&&taskById(T.taskId)?T.taskId:null;
   const cu=isCU();
   $('#sdTitle').textContent=mode==='next'?'次は何をやる？（タイマーは続いています）':mode==='rename'?'勉強する内容を変更':cu?'何を計る？（選ばなくても始められます）':'何を勉強する？';$('#sdOk').textContent=mode==='next'?'これに切り替える':mode==='rename'?'変更する':cu?'計測を開始':'集中を開始';
-  $('#sdNone').hidden=!(cu||mode==='next');$('#sdNone').textContent=mode==='next'?'内容なしで続ける':mode==='rename'?'教材・内容を外す':'選ばずに開始';
+  $('#sdNone').hidden=!(cu||mode==='next'||mode==='start');window.__sdMode=mode;$('#sdNone').textContent=mode==='next'?'内容なしで続ける':mode==='rename'?'教材・内容を外す':'選ばずに開始';
   $('#sdErr').hidden=true;renderSd();$('#sdName').value=sdTask?taskById(sdTask).title:(T.label||'');syncSdName();
   $('#sdlg').hidden=false;setTimeout(()=>{if(!sdBook&&!sdTask)$('#sdName').focus()},30)}
 function renderSd(){const se=$('#sdEta');const e=setEstimate();se.hidden=!(e&&!e.done&&sdMode==='start'&&T.mode==='focus');if(!se.hidden)se.innerHTML=e.fresh?etaHTML(true).replace('<b>','<br><b>'):etaHTML(true);
@@ -2598,7 +2598,7 @@ function renderTasks(){
   const tl=sortTasks(st.tasks.filter(t=>inList(t,'today'))).reduce((a,t)=>a+Math.max(0,t.est-t.done),0);$('#todaySum').textContent=tl?`今日 残り ${tl} ポモ（約${fmtMin(tl*S.focus)}${S.focus!==25?`・集中${S.focus}分で換算`:''}）`:'';
   bindList(ul);
   const open=list.filter(t=>!t.completed),est=open.reduce((a,t)=>a+Math.max(0,t.est-t.done),0);
-  $('#listSum').innerHTML=(open.length||rvs.length?`<span>未完了 ${open.length+rvs.length} 件${(()=>{const lt=open.filter(isOverdue).length,p2=[lt?`遅れ ${lt}件`:'',rvs.length?`復習 ${rvs.length}件`:''].filter(Boolean);return p2.length?`（うち${p2.join('・')}）`:''})()}${curList==='today'&&routinesOn(todayKey()).length?`・定番 ${routinesOn(todayKey()).length}件は計画表とカレンダーに出ます`:''}・残り見積 ${est} ポモ（約${fmtMin(est*S.focus)}${S.focus!==25?`・いまの集中${S.focus}分で換算`:''}）</span>`:'<span></span>')+(curList==='done'&&!query&&list.length?'<button class="btn danger sm" id="bulkDel">完了済みをすべて削除</button>':'');
+  $('#listSum').innerHTML=(open.length||rvs.length?`<span>未完了 ${open.length+rvs.length} 件${(()=>{const lt=open.filter(t=>isOverdue(t)&&(!t.repeat||t.repeat==='none')).length+rvs.filter(r=>!r.paused&&r.due&&r.due<todayKey()).length,p2=[lt?`遅れ ${lt}件`:'',rvs.length?`復習 ${rvs.length}件`:''].filter(Boolean);return p2.length?`（うち${p2.join('・')}）`:''})()}${curList==='today'&&routinesOn(todayKey()).length?`・定番 ${routinesOn(todayKey()).length}件は計画表とカレンダーに出ます`:''}・残り見積 ${est} ポモ（約${fmtMin(est*S.focus)}${S.focus!==25?`・いまの集中${S.focus}分で換算`:''}）</span>`:'<span></span>')+(curList==='done'&&!query&&list.length?'<button class="btn danger sm" id="bulkDel">完了済みをすべて削除</button>':'');
   const bd=$('#bulkDel');if(bd)bd.onclick=()=>{const n=st.tasks.filter(t=>t.completed).length;confirmBox(`完了済みのタスク ${n} 件をすべて削除しますか？学習の記録は残ります。`,'削除',()=>{st.tasks=st.tasks.filter(t=>!t.completed);save();toast(`${n}件を削除しました`)})};
 }
 let tKind=LS.get('tkind','all');
@@ -2767,16 +2767,16 @@ $('#editCats').onclick=()=>openCats();
 function openCats(){openDrawer(`<div class="dh"><h3>カテゴリー</h3><button class="btn" id="pclose">閉じる</button></div>
   <p class="muted" style="margin:0;font-size:12.5px">教材とタスクを分けるためのカテゴリーです（例: 英語、数学、資格）。記録タブではカテゴリーごとの学習時間をグラフにできます。</p>
   <div id="catList">${st.subjects.map((p,i)=>`<div class="catrow" data-cat="${p.id}"><div class="mv"><button class="ia" data-up aria-label="上へ" style="opacity:1"${i===0?' disabled':''}>↑</button><button class="ia" data-down aria-label="下へ" style="opacity:1"${i===st.subjects.length-1?' disabled':''}>↓</button></div>
-    <div style="display:flex;flex-direction:column;gap:6px;min-width:0"><input type="text" value="${esc(p.name)}" data-cname aria-label="カテゴリー名"><div class="colorpick">${PCOLORS.map(c=>`<button data-cc="${c}" aria-pressed="${p.color===c}" style="background:${c}" aria-label="色"></button>`).join('')}</div>
+    <div style="display:flex;flex-direction:column;gap:6px;min-width:0"><input type="text" value="${esc(p.name)}" data-cname maxlength="80" aria-label="カテゴリー名"><div class="colorpick">${PCOLORS.map(c=>`<button data-cc="${c}" aria-pressed="${p.color===c}" style="background:${c}" aria-label="色"></button>`).join('')}</div>
     <span class="cn">教材 ${st.books.filter(b=>b.subject===p.id).length}冊・タスク ${st.tasks.filter(t=>t.subject===p.id&&!t.completed).length}件</span></div>
     <button class="ia del" data-cdel aria-label="削除" style="opacity:1">${ICON.trash}</button></div>`).join('')||'<div class="empty">カテゴリーはまだありません</div>'}</div>
-  <form class="qadd" id="catAdd"><input id="catIn" placeholder="新しいカテゴリー名" maxlength="30"><button class="btn primary">追加</button></form>`,()=>{
+  <form class="qadd" id="catAdd"><input id="catIn" placeholder="新しいカテゴリー名（80文字まで）" maxlength="80"><button class="btn primary">追加</button></form>`,()=>{
   const row=e=>{const r=e.target.closest('[data-cat]');return r&&subj(r.dataset.cat)};
   $('#catList').onclick=e=>{const p=row(e);if(!p)return;const i=st.subjects.indexOf(p);
     if(e.target.closest('[data-up]')&&i>0){st.subjects.splice(i,1);st.subjects.splice(i-1,0,p);save(true);openCats()}
     else if(e.target.closest('[data-down]')&&i<st.subjects.length-1){st.subjects.splice(i,1);st.subjects.splice(i+1,0,p);save(true);openCats()}
     else if(e.target.closest('[data-cc]')){p.color=e.target.closest('[data-cc]').dataset.cc;save(true);openCats()}
-    else if(e.target.closest('[data-cdel]'))confirmBox(`カテゴリー「${p.name}」を削除しますか？教材とタスクは「カテゴリーなし」になります。学習の記録は消えません。`,'削除',()=>{st.subjects=st.subjects.filter(x=>x!==p);st.books.forEach(b=>{if(b.subject===p.id)b.subject=null});st.tasks.forEach(t=>{if(t.subject===p.id)t.subject=null});if(shelfSubj===p.id)shelfSubj='all';save(true);openCats()})};
+    else if(e.target.closest('[data-cdel]'))confirmBox(`カテゴリー「${p.name}」を削除しますか？教材とタスクは「カテゴリーなし」になります。教材の計画と、計画で作ったタスク・復習はそのまま残ります（計画表では「カテゴリーなし」にまとまります）。学習の記録は消えません。`,'削除',()=>{st.subjects=st.subjects.filter(x=>x!==p);st.books.forEach(b=>{if(b.subject===p.id)b.subject=null});st.tasks.forEach(t=>{if(t.subject===p.id)t.subject=null});if(shelfSubj===p.id)shelfSubj='all';save(true);openCats()})};
   $('#catList').onchange=e=>{const p=row(e);if(p&&e.target.matches('[data-cname]')&&e.target.value.trim()){p.name=e.target.value.trim();save(true)}};
   $('#catAdd').onsubmit=e=>{e.preventDefault();const v=$('#catIn').value.trim();if(!v)return;st.subjects.push({id:'s-'+nid(),name:v,color:PCOLORS[st.subjects.length%PCOLORS.length]});save(true);openCats();setTimeout(()=>$('#catIn')&&$('#catIn').focus(),30)}},'cats')}
 $('#subjChips').onclick=e=>{const c=e.target.closest('[data-subj]');if(!c)return;shelfSubj=c.dataset.subj;LS.set('shelfSubj',shelfSubj);renderShelf()};
@@ -3227,6 +3227,7 @@ function genNewAmt(b,start){const sc=b.sched||{},rem=bookRemain(b);if(rem==null)
   const gw=d=>bw(b,d)*frontF(b,d,start,tgt);
   if(tgt&&tgt>=start){let w=0;for(let d=start,i=0;d<=tgt&&i<1500;d=addDays(d,1),i++)w+=gw(d);per=w?rem/w:rem;base='期限から逆算'+(capOn0()?'（使える時間に合わせて配分）':'')}
   else if(+sc.max){per=+sc.max;base='1日の上限で'}else if(pc.pace){per=pc.pace;base='最近のペースで'}
+  if(!per&&sc.target&&sc.target<start)return {err:`始める日（${md(start)}）が期限（${md(sc.target)}）より後です。日付を確かめてください`,tasks:[]};
   if(!per)return {err:'期限を入れるか、日付のある目標を選ぶか、1日の上限を入れてください',tasks:[]};
   if(+sc.max&&per>+sc.max){per=+sc.max;capped=true}
   const perRaw=per;per=Math.max(1,Math.ceil(per-1e-9));
@@ -3676,7 +3677,7 @@ function openGuide(step,o){o=o||{};if(o.only!==undefined)gdOnly=o.only;if(o.rese
       const rr=t.closest('[data-rt]');if(rr){editRoutine(rr.dataset.rt,()=>openGuide(4));return}
       const evb=t.closest('[data-ev]');if(evb){keep();editEvent(evb.dataset.ev,null,()=>openGuide(3))}}},'guide')}
 function openNewSubj(after){openDrawer(`<div class="dh"><h3>カテゴリー（科目）を追加</h3><button class="btn" id="pclose">閉じる</button></div>
-    <label class="f">名前<input id="ns_n" maxlength="30" placeholder="例: 英語、世界史"></label><div class="f">色<div class="colorpick" id="ns_c">${PCOLORS.map((c,i)=>`<button type="button" data-c="${c}" aria-pressed="${i===(st.subjects.length*2+5)%PCOLORS.length}" style="background:${c}" aria-label="色"></button>`).join('')}</div></div>
+    <label class="f">名前<input id="ns_n" maxlength="80" placeholder="例: 英語、世界史"><small class="muted">80文字まで</small></label><div class="f">色<div class="colorpick" id="ns_c">${PCOLORS.map((c,i)=>`<button type="button" data-c="${c}" aria-pressed="${i===(st.subjects.length*2+5)%PCOLORS.length}" style="background:${c}" aria-label="色"></button>`).join('')}</div></div>
     <div style="display:flex;gap:8px"><button class="btn accent" id="ns_ok">追加</button></div>`,()=>{let col=PCOLORS[(st.subjects.length*2+5)%PCOLORS.length];
     $('#ns_c').onclick=e=>{const b=e.target.closest('[data-c]');if(!b)return;col=b.dataset.c;$$('#ns_c button').forEach(x=>x.setAttribute('aria-pressed',x===b))};
     $('#ns_ok').onclick=()=>{const n=$('#ns_n').value.trim();if(!n){toast('名前を入力してください');return}const p={id:'s-'+nid(),name:n,color:col};st.subjects.push(p);const cur=gdSubs();LS.set('gdsubs',[...cur,p.id]);save();closeDrawer();if(after)setTimeout(after,40)}},'newsubj')}
@@ -4089,7 +4090,7 @@ function editBookPlan(id,after){const b=book(id);if(!b)return;const ls=!b.sched&
       const old=b.sched||{};const ns={target:$('#bp_target').value||'',days:days.slice(),max:+$('#bp_max').value||0,pri,mpu:+$('#bp_mpu').value||0,cycle:$('#bp_cyc').value,kind,learned:+$('#bp_learned').value||0,rv:rvObj(),nm,nt:ntObj(),mpuU:+$('#bp_mpuU').value||0,mpuR:+$('#bp_mpuR').value||0,mpuUR:+$('#bp_mpuUR').value||0,rateAsk:old.rateAsk||undefined,...extObj(),lapFrom:old.lapFrom,after:$('#bp_after')?$('#bp_after').value||'':(old.after||''),deferred:old.deferred||undefined,dist,hand:old.dist==='manual'&&dist!=='manual'?false:!!old.hand,buf:bufObj(),start:lmode==='date'?'':($('#bp_start').value||''),frontR:+$('#bp_frontR').value||2};if($('#bp_lapbox').hidden&&lmode==='date')ns.lapMode='share';b.kind=kind;if(kind==='part')b.learned=ns.learned;us.forEach(u=>{if(udW.get(u.id)!==unitDone(b,u.id))setUnitDone(b,u.id,udW.get(u.id))});if(us.length)b.uLearned=us.filter(u=>ulW.has(u.id)).map(u=>u.id);const ch=['target','max','pri','mpu','cycle','kind','learned','nm','mpuU','mpuR','mpuUR','dist','after','lapN','retry','bufFill','bufMin','twice','inBuf','lapMode','start','frontR'].some(k=>String(old[k]??'')!==String(ns[k]??''))||JSON.stringify(old.stages||null)!==JSON.stringify(ns.stages||null)||JSON.stringify(old.lapShare||null)!==JSON.stringify(ns.lapShare||null)||JSON.stringify((old.days||[]).slice().sort())!==JSON.stringify(ns.days.slice().sort());b.sched=Object.assign(ns,{changedAt:ch||!old.changedAt?Date.now():old.changedAt});
       const gid=$('#bp_goal').value;b.noGoal=!gid;st.goals.forEach(x=>{x.books=(x.books||[]).filter(y=>y!==b.id)});if(gid){const gg=goalById(gid);if(gg)gg.books.push(b.id)}
       closeDrawer();save();toast('計画を保存しました');if(after)setTimeout(after,40)};
-    const off=$('#bp_off');if(off)off.onclick=()=>{b.lastSched=JSON.parse(JSON.stringify(b.sched));delete b.sched;closeDrawer();save();toast('計画から外しました（作ったタスクは残ります）')}},'bplan')}
+    const off=$('#bp_off');if(off)off.onclick=()=>{const snap=snapshot(),sch=JSON.stringify(b.sched),rm=st.tasks.filter(t=>t.source==='plan'&&t.planBook===b.id&&!t.completed);b.lastSched=JSON.parse(sch);delete b.sched;st.tasks=st.tasks.filter(t=>!rm.includes(t));if(rm.some(t=>t.id===T.taskId)){T.taskId=null;persistT()}closeDrawer();save();toast(`計画から外しました（終わっていない計画のタスク ${rm.length}件を消しました。終えたタスクと記録は残ります）`,'元に戻す',()=>{restore(snap);b.sched=JSON.parse(sch);save()})}},'bplan')}
 function openGen(){const bs=st.books.filter(b=>b.status==='active'&&b.sched);if(!bs.length){toast('計画を設定した教材がありません。ガイドで設定しましょう');openGuide(2);return}
   let start=genStartDefault();const pick=new Set(bs.filter(b=>{const r=genBook(b,start);return !r.err&&(r.tasks.length||(r.side&&(r.side.routine||(r.side.reviews||[]).length)))}).map(b=>b.id));
   openDrawer(`<div class="dh"><h3>逆算して予定を作る</h3><button class="btn" id="pclose">閉じる</button></div>
@@ -4752,6 +4753,34 @@ const libP={};
 function loadLib(k){return libP[k]||(libP[k]=new Promise((res,rej)=>{const s=document.createElement('script');s.src=LIBS[k];s.onload=()=>res();s.onerror=()=>{delete libP[k];rej(new Error('load '+k))};document.head.appendChild(s)}))}
 if(window.PomoCloud&&new URLSearchParams(location.search).get('import')==='sched'){history.replaceState(null,'',location.pathname);PomoCloud.ready.then(()=>setTimeout(()=>importSched(true),1200))}
 /*@cloud*/
+// saving a plan whose start day is after the deadline is stopped
+document.addEventListener('click',e=>{if(e.target.id!=='bp_save')return;const s=$('#bp_start'),t=$('#bp_target'),w=$('#bp_startw');if(!s||!t||!s.value||!t.value||(w&&w.hidden)||s.value<=t.value)return;e.stopPropagation();e.preventDefault();toast(`いつから始めるか（${md(s.value)}）が期限（${md(t.value)}）より後です。どちらかを直してから保存してください`)},true);
+// closing the plan dialog with unsaved input asks first
+{const sig=()=>{const d=$('#drawer');return d?[...d.querySelectorAll('input,select,textarea')].map(x=>x.type==='checkbox'||x.type==='radio'?x.checked:x.value).join('\u0001')+'|'+[...d.querySelectorAll('[aria-pressed]')].map(x=>x.getAttribute('aria-pressed')).join(''):''};
+ const _eb2=editBookPlan;editBookPlan=function(){const r=_eb2.apply(this,arguments);window.__bpSnap=$('#bp_save')?sig():null;return r};
+ document.addEventListener('click',e=>{const id=e.target.id;if(id==='bp_save'||id==='bp_off'||(e.target.closest&&e.target.closest('#bp_dedit'))){window.__bpSkip=1;setTimeout(()=>{window.__bpSkip=0},0)}},true);
+ const _cd=closeDrawer;closeDrawer=function(){if(!window.__bpSkip&&window.__bpSnap!=null&&$('#bp_save')&&!$('#detail').hidden&&sig()!==window.__bpSnap){confirmBox('計画の入力が保存されていません。閉じると、入力した内容は消えます。','保存せずに閉じる',()=>{window.__bpSnap=null;_cd()});return}window.__bpSnap=null;return _cd.apply(this,arguments)}}
+// the plan warnings follow typing, not only leaving a field
+{let tm=0;document.addEventListener('input',e=>{if(e.target.closest&&e.target.closest('#drawer')&&$('#bp_prev')){clearTimeout(tm);tm=setTimeout(()=>{try{bpExtra()}catch(z){}},250)}},true)}
+// bulk move says what is included
+{const _om=openMove;openMove=function(keys,label){const r=_om.apply(this,arguments);try{const nt=keys.filter(k=>String(k).startsWith('t:')).length,nr=keys.filter(k=>String(k).startsWith('r:')).length;$('#mvMsg').textContent+=`（内訳：タスク ${nt}件${nr?`・復習 ${nr}件`:'・復習は含みません'}）`}catch(z){}return r}}
+// the plan sheet follows the order decided in 段取り, and 段取り starts in the plan sheet's order
+const ddKeyOf=e=>e.ty==='rt'?String(e.key).split(':').slice(0,2).join(':'):e.key;
+{const _pi=planItems;planItems=function(){const out=_pi.apply(this,arguments);try{const dd=st.plan.dd||{};for(const d in out){const o=dd[d]&&dd[d].order;if(!o||!o.length)continue;const rg=o.indexOf('rg'),pos=e=>{if(e.done||e.ty==='ms')return 1e4;let i=o.indexOf(ddKeyOf(e));if(i<0&&e.ty==='r'&&rg>=0)i=rg;return i<0?999:i},ix=new Map(out[d].map((e,i)=>[e,i]));out[d].sort((a,b)=>pos(a)-pos(b)||ix.get(a)-ix.get(b))}}catch(z){}return out}}
+{const _di=ddItems;ddItems=function(day){const out=_di.apply(this,arguments);try{day=day||todayKey();const o=((st.plan.dd||{})[day]||{}).order;if(o&&o.length)return out;const pl=(planItems(day,day)[day]||[]).map(ddKeyOf),fr=pl.findIndex(k=>String(k).startsWith('r:')),pos=x=>{const i=x.k==='rg'?fr:pl.indexOf(x.k);return i<0?999:i},ix=new Map(out.map((x,i)=>[x,i]));out.sort((a,b)=>pos(a)-pos(b)||ix.get(a)-ix.get(b))}catch(z){}return out}}
+document.addEventListener('click',e=>{if(e.target.id!=='sdNone'||window.__sdMode!=='start'||isCU())return;e.stopPropagation();e.preventDefault();$('#sdlg').hidden=true;changeWhat(null,null,'');if(pane==='alarm')pane=T.kind;if(T.mode!=='focus')setMode('focus',false,true);start(true);renderAll();toast('教材・タスクを選ばずに集中を始めました')},true);
+// reset during a focus asks first and can keep what was done
+document.addEventListener('click',e=>{const b=e.target.closest&&e.target.closest('#bReset');if(!b||window.__rsOk)return;if(T.mode!=='focus'||!T.startedAt||isCU())return;const sec=Math.round(segSec());if(sec<10)return;e.stopPropagation();e.preventDefault();
+  const m=$('#modal');let alt=$('#modalAlt');if(!alt){alt=document.createElement('button');alt.id='modalAlt';alt.className='btn';$('#modalNo').after(alt)}alt.textContent='記録せずにリセット';alt.hidden=false;const done=()=>{alt.hidden=true};
+  const rs=()=>{window.__rsOk=1;try{resetT()}finally{window.__rsOk=0}};
+  alt.onclick=()=>{m.hidden=true;done();pause();T.startedAt=0;T.segOff=0;T.segStart=0;rs();toast('記録せずにリセットしました')};
+  confirmBox(`いまの集中（${sec>=60?fmtMin(Math.round(sec/60)):sec+'秒'}）をどうしますか？\n途中で終えた集中は、森では枯れ木1本になります。`,'記録して終える',()=>{done();pause();const ss=segSec();if(ss>0&&ss<60){recordSession(false,ss);T.startedAt=0;T.segOff=0;T.segStart=0;rs();toast('途中で終了した集中を記録しました（森には枯れ木が1本）');checkBadges()}else rs()});const no=$('#modalNo').onclick;$('#modalNo').onclick=()=>{done();no&&no()}},true);
+// the record card keeps what was typed when the screen redraws (e.g. the break ends while filling it in)
+{const _rc=renderRecCard;renderRecCard=function(){const card=[$('#recCard'),$('#breakCard')].find(x=>x&&!x.hidden),sid=card&&card.dataset.sid,vals={};let foc=null;
+  if(card){card.querySelectorAll('input,textarea,select').forEach(x=>{if(x.id)vals[x.id]=x.type==='checkbox'?x.checked:x.value});const ae=document.activeElement;if(ae&&card.contains(ae))foc=ae.id}
+  [$('#recCard'),$('#breakCard')].forEach(x=>{if(x&&x.querySelector('#rc_save'))x.innerHTML=''});_rc.apply(this,arguments);[$('#recCard'),$('#breakCard')].forEach(x=>{if(x&&x.hidden&&x.innerHTML)x.innerHTML=''});const nc=[$('#recCard'),$('#breakCard')].find(x=>x&&!x.hidden);if(!nc)return;nc.dataset.sid=T.lastSess||'';
+  if(sid&&sid===T.lastSess){for(const id in vals){const x=nc.querySelector('#'+CSS.escape(id));if(x){if(x.type==='checkbox')x.checked=vals[id];else x.value=vals[id]}}if(foc){const f=document.getElementById(foc);if(f)try{f.focus()}catch(z){}}}}}
+document.addEventListener('change',e=>{if(e.target.closest&&e.target.closest('#drawer')&&$('#bp_prev'))setTimeout(bpExtra,0)},true);
 document.addEventListener('click',e=>{const t=e.target;
   if(t.id==='b_plan'){const id=detailBookId();if(id){closeDrawer();setTimeout(()=>editBookPlan(id),40)}return}
   if(t.id==='b_today'){const id=detailBookId();if(id){closeDrawer();setTimeout(()=>openStudyTask(null,{book:id,due:todayKey()}),40)}return}
@@ -4805,10 +4834,10 @@ function shownPos(b){const p=bookProgress(b);return bkind(b)==='part'&&b.mode===
 // #41-11: the "今回の学習を記録" card goes away once it is saved
 document.addEventListener('click',e=>{if(e.target.id==='rc_save'||e.target.id==='rc_rv')setTimeout(()=>{try{renderRecCard()}catch(x){}},0)});
 // #40-2 / #40-5: after the plan's amount or deadline changes, keep the "計画とずれています" note and offer to rebuild
-{const _eb=editBookPlan;editBookPlan=function(id){window.__bpId=id;const b=book(id);window.__bpSig=b&&b.sched?JSON.stringify(b.sched.genSig||genSig(b)):null;return _eb.apply(this,arguments)}}
+{const _eb=editBookPlan;editBookPlan=function(id){window.__bpId=id;const b=book(id);window.__bpSig=b&&b.sched?JSON.stringify(b.sched.genSig||genSig(b)):null;window.__bpMax=b&&b.sched?+b.sched.max||0:null;return _eb.apply(this,arguments)}}
 document.addEventListener('click',e=>{if(e.target.id!=='bp_save')return;setTimeout(()=>{const b=book(window.__bpId);if(!b||!b.sched||!window.__bpSig||isHand(b))return;if(!/計画を保存しました/.test(($('#toastMsg')||{}).textContent||''))return;
-  if(!st.tasks.some(t=>t.source==='plan'&&t.planBook===b.id&&!t.completed))return;const old=JSON.parse(window.__bpSig);if(JSON.stringify(old)===JSON.stringify(genSig(b)))return;window.__bpSig=null;
-  b.sched.genSig=old;save(true);confirmBox(`「${b.title}」の計画の設定（量・期限など）が変わりました。作ってある予定は前の設定のままです。今の設定で作り直しますか？`,'作り直す',()=>regenBook(b))},80)});
+  if(!st.tasks.some(t=>t.source==='plan'&&t.planBook===b.id&&!t.completed))return;const old=JSON.parse(window.__bpSig);if(JSON.stringify(old)===JSON.stringify(genSig(b))&&(+b.sched.max||0)===window.__bpMax)return;window.__bpSig=null;
+  b.sched.genSig=old;save(true);confirmBox(`「${b.title}」の計画の設定（量・期限・1日の上限など）が変わりました。作ってある予定は前の設定のままです。今の設定で作り直しますか？`,'作り直す',()=>regenBook(b))},80)});
 function lateTxt(b,r){const real=bookTarget(b);if(real&&r.tgt&&r.tgt<real)return `予備日を除いた ${md(r.tgt)} までに終わりません（期限 ${md(real)} には${r.end&&r.end<=real?'間に合います':'間に合いません'}）`;return `期限 ${md(r.tgt||real)} に間に合いません`}
 // #31-2: a deadline in the past is pointed out before saving
 document.addEventListener('change',e=>{if(e.target.id==='bp_target'&&e.target.value&&e.target.value<todayKey()&&+e.target.value.slice(0,4)>=new Date().getFullYear()-1)toast('期限が過去の日付です。日付を確かめてください')});
@@ -4819,7 +4848,7 @@ document.addEventListener('click',e=>{if(e.target.id!=='d_tomorrow')return;const
   const prev=t.due,nd=addDays(todayKey(),1);t.due=nd;closeDrawer();save();toast(`明日（${mdw(nd)}）へ移しました`,'元に戻す',()=>{t.due=prev;save()})});
 // #28-2: overdue tasks can be moved to today in one go from the today list
 {const _rt=renderTasks;renderTasks=function(){_rt.apply(this,arguments);try{if(curList!=='today'||query)return;const od=st.tasks.filter(t=>isOverdue(t)&&(!t.repeat||t.repeat==='none'));if(!od.length)return;
-  $('#taskList').insertAdjacentHTML('afterbegin',`<li class="grp" style="display:flex;align-items:center;justify-content:space-between;gap:8px;color:var(--pri1)"><span>期限切れ ${od.length}件${lateRvN()?`・遅れている復習 ${lateRvN()}件（復習は一覧の「復習」から）`:''}</span><span style="display:flex;gap:6px"><button class="btn sm" data-odmv="0">まとめて今日へ</button><button class="btn sm" data-odmv="1">まとめて明日へ</button></span></li>`)}catch(x){}}}
+  $('#taskList').insertAdjacentHTML('afterbegin',`<li class="grp" style="display:flex;align-items:center;justify-content:space-between;gap:8px;color:var(--pri1)"><span>遅れている予定 ${od.length+lateRvN()}件${lateRvN()?`（うち復習 ${lateRvN()}件。復習は一覧の「復習」から）`:''}</span><span style="display:flex;gap:6px"><button class="btn sm" data-odmv="0">まとめて今日へ</button><button class="btn sm" data-odmv="1">まとめて明日へ</button></span></li>`)}catch(x){}}}
 document.addEventListener('click',e=>{const b=e.target.closest('[data-odmv]');if(!b)return;const od=st.tasks.filter(t=>isOverdue(t)&&(!t.repeat||t.repeat==='none'));if(!od.length)return;const snap=od.map(t=>[t,t.due]),nd=addDays(todayKey(),+b.dataset.odmv),rv=lateRvN();
   confirmBox(`期限切れのタスク ${od.length}件（${[...new Set(od.slice(0,3).map(t=>t.title))].join('・')}${od.length>3?' ほか':''}）を、${+b.dataset.odmv?'明日':'今日'}（${mdw(nd)}）へ移しますか？${rv?`
 遅れている復習 ${rv}件は動きません（復習の一覧から評価してください）。`:''}`,'移す',()=>{
