@@ -872,5 +872,50 @@ setTimeout(()=>{try{let ch=false;st.books.forEach(b=>{if(b.status!=='active'||!b
   if(tg&&stt<=tg&&!stageMode(tmp)){const bt=bufTarget(tmp,stt)||tg;let n=0;for(let d=stt,i=0;d<=bt&&i<800;d=addDays(d,1),i++)if(bw(tmp,d)>0)n++;out.push(`新しい範囲を入れるのは ${md(stt)}〜${md(bt)} のうち ${n}日です${bt<tg?`（${md(addDays(bt,1))}〜${md(tg)} の ${daysBetween(bt,tg)}日は予備）`:''}。勉強しない曜日と週の予備日には入りません`)}
   if(st.tasks.some(t=>t.source==='plan'&&t.planBook===b.id&&!t.completed))out.push('保存しても、作ってある予定はそのままです。設定を変えて保存すると、作り直すかどうかを聞きます');
   x.innerHTML=out.map(esc).join('<br>')}catch(z){}}}""")
+# ---- #68-#71 bugs ----
+# sync: hear when the server confirms (even with no change), so 「同期済み」 shows and others can wait for it
+rep("this.unsub=this.col.onSnapshot(snap=>this.onSnap(snap),","this.unsub=this.col.onSnapshot({includeMetadataChanges:true},snap=>this.onSnap(snap),")
+rep("if(!snap.metadata.fromCache&&!Object.keys(this.errs||{}).length)this.set('on'","if(!snap.metadata.fromCache)this.fresh=true;if(!snap.metadata.fromCache&&!Object.keys(this.errs||{}).length)this.set('on'")
+# right after a reload, a signed-in device says 「読み込み中」 instead of looking signed out
+rep("async init(){\n    if(!window.claude||!window.claude.use){","async init(){\n    if(!window.claude||!window.claude.use){if(window.PomoCloud&&LS.get('cloudUid',''))this.set('','読み込み中…','ログイン状態を確かめています');")
+# plan dialog: the same error is shown once, not under each of the three ways too
+rep("const cmp=['auto','even','front'].map(m=>{const r2=R2[m];","const sameErr=!!R2.auto.err&&R2.auto.err===R2.even.err&&R2.auto.err===R2.front.err;const cmp=['auto','even','front'].map(m=>{const r2=R2[m];")
+rep("$('#bp_dcmp').innerHTML=`<div class=\"dcmpw\">${cmp}</div>","$('#bp_dcmp').innerHTML=`${sameErr?'':`<div class=\"dcmpw\">${cmp}</div>`}")
+# the record card says that saving adds to this record (no second record)
+rep("ここでは進んだ範囲やメモを足せます。","ここでは進んだ範囲やメモを足せます（保存しても記録は増えず、この記録に書き足されます）。")
+# 段取り shows the late box in the evening (明日) too
+rep("late=mode==='today'?lateTasks():[],lateRv=mode==='today'?st.reviews.filter(r=>!r.paused&&r.due&&r.due<today).length:0","late=lateTasks(),lateRv=st.reviews.filter(r=>!r.paused&&r.due&&r.due<today).length")
+# a finished book is not 「未着手」
+rep("<span>${s.last?'最終 '+shortDay(dayKey(s.last)):'未着手'}</span>","<span>${s.last?'最終 '+shortDay(dayKey(s.last)):b.total&&pos>=b.total?'完了':pos>0?'記録なし':'未着手'}</span>")
+# actual over estimate is marked
+rep("<span class=\"pom\" title=\"実績/見積ポモ\">${t.done}/${t.est}</span>","<span class=\"pom${t.done>t.est?' over':''}\" title=\"実績/見積ポモ${t.done>t.est?`（見積より ${t.done-t.est}ポモ多い）`:''}\">${t.done}/${t.est}${t.done>t.est?'↑':''}</span>")
+rep(".acctdlg .box{max-width:440px}",".acctdlg .box{max-width:440px}\n.pom.over{color:var(--pri1)}\n.chip span{max-width:18em;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}")
+# feedback counter counts the same way as the 2000 limit (line breaks and spaces are 1 each)
+rep("$('#fbCount').textContent=[...ta.value].length+' / 2000'","$('#fbCount').textContent=ta.value.length+' / 2000（改行・空白も1文字）'")
+rep("$('#fbCount').textContent=[...e.target.value].length+' / 2000'","$('#fbCount').textContent=e.target.value.length+' / 2000（改行・空白も1文字）'")
+# settings search points to the feedback box
+rep("m.textContent=none?`「${prefQ}」に一致する設定はありません`:'';m.hidden=!none}","const fbq=/意見|要望|不具合|フィードバック|問い合わせ|感想|バグ/.test(q)&&$('#fbFoot')&&!$('#fbFoot').hidden;m.textContent=fbq?'ご意見・要望・不具合は、この下の「ご意見箱」から送れます':none?`「${prefQ}」に一致する設定はありません`:'';m.hidden=!(none||fbq)}")
+# late counts: repeating tasks are not counted as late anywhere (they were in the calendar and today's line)
+rep("lateN=es.filter(e=>e.late&&!e.done).length","lateN=es.filter(e=>e.late&&!e.done&&!(e.kind==='task'&&e.rep)).length")
+rep("((items[d]||[]).filter(e=>e.late&&!e.done).length)","((items[d]||[]).filter(e=>e.late&&!e.done&&!(e.kind==='task'&&e.rep)).length)")
+rep("const g=e.late?{k:'_late',lb:'遅れ',col:'var(--pri1)'}:tcGInfo(e,mode);","const g=e.late&&!e.done&&!(e.kind==='task'&&e.rep)?{k:'_late',lb:'遅れ',col:'var(--pri1)'}:tcGInfo(e,mode);")
+rep("""/*@cloud*/""","""/*@cloud*/
+// 段取り is not shown by itself until this device has the latest data (it showed old ranges and "約1分")
+if(window.PomoCloud&&window.PomoCloud.ready)window.PomoCloud.ready.then(u=>{window.__authDone=1;window.__authUser=!!u});
+{const _md=maybeDandori;maybeDandori=function(){const wait=!!window.PomoCloud&&!!LS.get('cloudUid','')&&(!window.__authDone||(window.__authUser&&!Sync.fresh));if(wait){const n=window.__mdWait=(window.__mdWait||0)+1;if(n<=45){clearTimeout(window.__mdT);window.__mdT=setTimeout(()=>maybeDandori(),1000);return}}window.__mdWait=0;return _md.apply(this,arguments)}}
+// a record card from an earlier day closes by itself (it stayed for days and could be saved again)
+{const _rc3=renderRecCard;renderRecCard=function(){try{if(T.lastSess){const f=findSession(T.lastSess);if(f&&dayKey(f.s.e||f.s.s)<todayKey()){T.lastSess=null;persistT()}}}catch(z){}return _rc3.apply(this,arguments)}}
+// the tab title goes back after an alarm is stopped
+{const _rs=Ring.stop.bind(Ring);Ring.stop=function(){const r=_rs.apply(this,arguments);try{if(/^⏰/.test(document.title)&&!T.overrunSince)document.title=(isCU()?'ストップウォッチ':LABEL[T.mode])+' | Pomo Timer';if(T.running)setTimeout(()=>{try{renderTimer()}catch(z){}},0)}catch(z){}return r}}
+// a late review/task finished today counts as late, not as part of today's plan (it raised 0/28 to 1/29 and the planned time)
+{const _ra=rvApply;rvApply=function(it){const was=it&&it.due;const r=_ra.apply(this,arguments);try{const l=it.log&&it.log[it.log.length-1];if(l&&was&&!l.was)l.was=was}catch(z){}return r}}
+{const _tce=tcEntries;tcEntries=function(){const m=_tce.apply(this,arguments);try{for(const d in m)for(const e of m[d]){if(!e.done||e.late)continue;if(e.kind==='review'&&String(e.key).startsWith('dr:')){const it=rvById(e.id),i=+String(e.key).split(':')[2],l=it&&it.log&&it.log[i];if(l&&l.was&&l.was<d)e.late=daysBetween(l.was,d)}else if(e.kind==='task'&&String(e.key).startsWith('dt:')){const t=taskById(e.id);if(t&&t.due&&t.due<d&&(!t.repeat||t.repeat==='none'))e.late=daysBetween(t.due,d)}}}catch(z){}return m}}
+// the 段取り setting explains the chosen option, with the same hours as the dialog
+{const DDX={both:'15時までに開くと「今日の段取り」、17時以降に開くと「明日の段取り」を、それぞれ1日1回出します。15〜17時は自動では出ません（手で開くと今日の分）',am:'15時までに開いたとき、「今日の段取り」を1日1回出します',pm:'17時以降に開いたとき、「明日の段取り」を1日1回出します',off:'自動では出しません。計画表や学習タブから手で開けます'};
+ const fix=()=>{const s=$('#p_dandori');if(!s)return;const sm=s.closest('label')&&s.closest('label').querySelector('small');if(sm)sm.textContent=(DDX[s.value]||'')+'。段取り済みの日・「今日はしない」を押した日・この端末で一度出た日・タイマー動作中は出ません'};
+ document.addEventListener('change',e=>{if(e.target.id==='p_dandori')setTimeout(fix,0)});new MutationObserver(()=>{const s=$('#p_dandori');if(s&&!s.dataset.dx){s.dataset.dx=1;fix()}}).observe(document.body,{childList:true,subtree:true})}
+// deleting a subject redraws the shelf at once
+document.addEventListener('click',e=>{if(e.target.id==='modalYes'&&/カテゴリー「.*」を削除しますか/.test(($('#modalMsg')||{}).textContent||''))setTimeout(()=>{try{dataVer++;renderAll()}catch(z){}},50)});""")
+rep("朝（〜17時）は今日、夕方以降は明日の段取りです。自動で出すのは、15時までにアプリを開いたとき（今日の分）と、17時以降に開いたとき（明日の分）の、それぞれ1日1回です。","17時までは今日、17時以降は明日の段取りです。自動で出すのは、15時までにアプリを開いたとき（今日の分）と、17時以降に開いたとき（明日の分）の、それぞれ1日1回です（15〜17時は自動では出ません）。")
 open(dst, 'w', encoding='utf-8').write(h)
 print('ok', len(h))
