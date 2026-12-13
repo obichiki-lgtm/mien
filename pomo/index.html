@@ -134,6 +134,10 @@ body::before{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset
 body:has(.modal:not([hidden])) .ringbar:not(.mini),body:has(#detail:not([hidden])) .ringbar:not(.mini){top:auto;bottom:0;padding-top:10px;padding-bottom:calc(10px + env(safe-area-inset-bottom,0px));animation:none}
 .ringbar:not(.mini){top:var(--rbTop,0px)}
 .acctdlg .box{max-width:440px}
+.pcrow b{overflow-wrap:anywhere}
+#bp_prevbox{max-height:16vh;overflow:auto;overscroll-behavior:contain}
+.bpfoot>small.muted{font-size:11px}
+.bpfoot #bp_prevbox #bp_prev{max-height:none;overflow:visible}
 .pom.over{color:var(--pri1)}
 .chip span{max-width:18em;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .tcell .dn em.lt{color:var(--pri1)}.acctdlg h3{font-family:var(--display);margin:0;font-size:18px}
@@ -1469,7 +1473,7 @@ const Sync={col:null,ready:false,pend:{},busy:{},stateTimer:null,first:true,unsu
       if(ln){this.write('m-'+mk,()=>({sessions:JSON.parse(JSON.stringify(months[mk]||[]))}))}}
     if(changed){normSessions();LS.set('months',months);applyTheme();renderAll()}
     if(pendingState)return;this.ready=true;this.first=false;
-    if(!snap.metadata.fromCache)this.fresh=true;if(!snap.metadata.fromCache&&!Object.keys(this.errs||{}).length)this.set('on','同期済み','同じアカウントで開いた端末どうしで同期されます')},
+    if(!snap.metadata.fromCache)this.fresh=true;else if(!this.fresh)this.set('','同期を確認中（操作できます）','この端末のデータで表示しています。クラウドとの確認が終わると「同期済み」になります');if(!snap.metadata.fromCache&&!Object.keys(this.errs||{}).length)this.set('on','同期済み','同じアカウントで開いた端末どうしで同期されます')},
   write(id,fn){if(!this.col)return;this.pend[id]=fn;this.flush(id)},
   async flush(id){if(this.busy[id]||!this.pend[id])return;const fn=this.pend[id];delete this.pend[id];this.busy[id]=true;
     this.retry=this.retry||{};this.errs=this.errs||{};try{const d=fn();if(d&&d.__docs){const fs=this.col.firestore;if(fs&&fs.batch){const bt=fs.batch();d.__docs.forEach(([k,v])=>bt.set(this.col.doc(k),v));await bt.commit()}else{for(const [k,v] of d.__docs.slice(1))await this.col.doc(k).set(v);await this.col.doc(d.__docs[0][0]).set(d.__docs[0][1])}}else await this.col.doc(id).set(d);delete this.errs[id];if(this.retry[id]){this.retry[id]=0;this.set('on','同期済み','同じアカウントで開いた端末どうしで同期されます')}}catch(e){
@@ -2337,7 +2341,7 @@ function tcRows(k,es,lim){const mode=S.calGroup||'none',min=+S.calGroupMin||4;
   const gs=new Map();es.forEach(e=>{const g=e.late&&!e.done&&!(e.kind==='task'&&e.rep)?{k:'_late',lb:'遅れ',col:'var(--pri1)'}:tcGInfo(e,mode);if(!gs.has(g.k))gs.set(g.k,Object.assign(g,{es:[]}));gs.get(g.k).es.push(e)});
   const arr=[...gs.values()];let h='';arr.slice(0,lim).forEach(g=>{const id=k+'|'+g.k,op=tcOpenG.has(id),open=g.es.filter(e=>!e.done),dn=g.es.length-open.length,cnt=open.filter(e=>!e.proj||e.repProj).length,pj=open.length-cnt;
     const mins=open.reduce((a,e)=>a+(e.kind==='task'&&taskById(e.id)?taskMin(taskById(e.id)):e.kind==='review'?rvMin():(+e.min||0)),0);
-    h+=`<span class="cgrp${op?' open':''}" data-cg="${esc(id)}" role="button" aria-expanded="${op}" title="${esc(g.lb)}：${g.es.length}件（タップで${op?'閉じる':'広げる'}）"><i style="background:${g.col}"></i><span class="gl">${esc(g.lb)} ${cnt}件${dn||pj?`（${[dn?'済'+dn:'',pj?'仮'+pj:''].filter(Boolean).join('・')}）`:''}${mins>=1?` ${fmtHM(mins)}`:''}</span><span class="gs">${esc([...g.lb][0]||'')}${cnt}</span><b>${op?'▾':'▸'}</b></span>`;
+    h+=`<span class="cgrp${op?' open':''}" data-cg="${esc(id)}" role="button" aria-expanded="${op}" title="${esc(g.lb)}：${cnt}件${dn?'（済'+dn+'）':''}（タップで${op?'閉じる':'広げる'}）"><i style="background:${g.col}"></i><span class="gl">${esc(g.lb)} ${cnt}件${dn||pj?`（${[dn?'済'+dn:'',pj?'仮'+pj:''].filter(Boolean).join('・')}）`:''}${mins>=1?` ${fmtHM(mins)}`:''}</span><span class="gs">${esc([...g.lb][0]||'')}${cnt}</span><b>${op?'▾':'▸'}</b></span>`;
     if(op)h+=`<span class="cgin">${g.es.map(tcChipH).join('')}</span>`});
   return h+(arr.length>lim?`<span class="cmore">ほか${arr.length-lim}種類</span>`:'')}
 function renderTaskCal(){const sm=tcSmall();tcWasSmall=sm+'|'+(window.innerWidth>=1200);const [y,mo]=tcMonth.split('-').map(Number),first=new Date(y,mo-1,1),off=(first.getDay()+6)%7,today=todayKey();
@@ -2351,7 +2355,7 @@ function renderTaskCal(){const sm=tcSmall();tcWasSmall=sm+'|'+(window.innerWidth
         ${es.length?tcRows(k,es,999):'<span class="muted" style="font-size:12px">予定なし</span>'}</div>`}
     $('#tcal').innerHTML=h2;if(!$('#daydlg').hidden)renderTcDay();return}
   let h='月火水木金土日'.split('').map(w=>`<div class="wd">${w}</div>`).join('');
-  for(let i=0;i<weeks*7;i++){const k=addDays(start,i),d=k2d(k),es=(ents[k]||[]).concat(tcShow.s?rtEntries(k).filter(e=>k>=today||e.done):[]),open=es.filter(e=>!e.done&&!e.late&&(!e.proj||e.repProj)).length,lateN=es.filter(e=>e.late&&!e.done&&!(e.kind==='task'&&e.rep)).length,dnN=es.filter(e=>e.done).length,missN=k<today?st.tasks.filter(t=>!t.completed&&t.due===k&&(!t.repeat||t.repeat==='none')).length+st.reviews.filter(r=>!r.paused&&r.due===k).length:0,evs=eventsOn(k);
+  for(let i=0;i<weeks*7;i++){const k=addDays(start,i),d=k2d(k),es=(ents[k]||[]).concat(tcShow.s?rtEntries(k).filter(e=>k>=today||e.done):[]),open=es.filter(e=>!e.done&&(!e.late||(e.kind==='task'&&e.rep))&&(!e.proj||e.repProj)).length,lateN=es.filter(e=>e.late&&!e.done&&!(e.kind==='task'&&e.rep)).length,dnN=es.filter(e=>e.done).length,missN=k<today?st.tasks.filter(t=>!t.completed&&t.due===k&&(!t.repeat||t.repeat==='none')).length+st.reviews.filter(r=>!r.paused&&r.due===k).length:0,evs=eventsOn(k);
     h+=`<div class="tcell${!sm&&d.getMonth()!==mo-1?' out':''}${k<today?' past':''}${k===today?' today':''}${k===tcSel?' sel':''}" data-cday="${k}" role="button" tabindex="0" aria-label="${fmtDay(k)} 予定${open}件">
       <span class="dn">${d.getDate()}${open?`<em>${open}件</em>`:''}${lateN?`<em class="lt" title="前の日から繰り越した遅れ">遅れ${lateN}</em>`:''}${missN?`<em class="lt" title="この日の予定のうち、終わらずに今日へ繰り越したもの">${narrow?'未':'できなかった'}${missN}</em>`:''}${k<today&&!open&&dnN?`<em>済${dnN}</em>`:''}</span>${goalsOn(k).map(g=>`<span class="cev goal" data-gid="${g.id}" title="${esc(LVL[g.level]+'目標：'+g.title)}（タップで編集）">◎${esc(g.title)}</span>`).join('')}${msOn(k).map(({g,m})=>`<span class="cev goal ms" data-gid="${g.id}" title="${esc('段階：'+m.t+'（'+g.title+'）')}（タップで編集）">${m.done?'✓':'▷'}${esc(m.t)}</span>`).join('')}${evs.map(v=>`<span class="cev ${v.type}" data-evid="${v.id}" title="${esc(v.title)}（タップで編集）">${esc(v.title)}</span>`).join('')}
       ${tcRows(k,es,maxc)}</div>`}
@@ -3054,7 +3058,7 @@ function bufStat(b){const sc=b&&b.sched,bb0=sc&&sc.bufBase;if(!bb0||!bb0.s||!bb0
   const ts=st.tasks.filter(t=>t.source==='plan'&&t.planBook===b.id&&t.planKind!=='rv'&&t.due&&(t.due>=bb.from||(t.completedAt&&dayKey(t.completedAt)>=bb.from)));if(!ts.length)return null;
   const open=ts.filter(t=>!t.completed),done=ts.length-open.length,pg=done/ts.length;if(!open.length)return {len,used:0,left:len,c:0,p:1,zone:'ok',end:null,t:bb.t,done:true};
   const last=open.reduce((a,t)=>t.due>a?t.due:a,today),late=open.filter(t=>t.due<today).length;let end=last;for(let i=0,k=0;k<late&&i<120;i++){end=addDays(end,1);if(availW(b,end))k++}
-  const used=Math.max(0,daysBetween(bb.s,end)),c=used/len,zone=end>bb.t||c>=.5+.5*pg?'ng':c<=.2+.5*pg?'ok':'warn';return {len,used:Math.min(used,len),left:Math.max(0,len-used),c,p:pg,zone,end,t:bb.t,over:end>bb.t}}
+  const used=Math.max(0,daysBetween(bb.s,end)),c=used/len,zone=end>bb.t||c>=.5+.5*pg?'ng':c<=.2+.5*pg?'ok':'warn';return {len,used:Math.min(used,len),left:Math.max(0,len-used),c,p:pg,zone,end,t:bb.t,over:end>bb.t,overD:end>bb.t?daysBetween(bb.t,end):0}}
 const ZN={ok:'順調',warn:'注意',ng:'危険'};
 function bufMeter(st2,label){if(!st2)return '';return `<span class="bufm ${st2.zone}" title="予備（バッファー）の残り。進み具合に比べて予備を使いすぎると黄・赤になります"><i></i>${label?esc(label)+' ':''}予備 残り${st2.left}/${st2.len}日・進み${Math.round(st2.p*100)}%${st2.over?'・期限を超える見込み':''}（${ZN[st2.zone]}）</span>`}
 function goalBuf(g){if(g.closed||(g.due&&g.due<todayKey()))return null;const ss=(g.books||[]).map(id=>book(id)).filter(b=>b&&b.status==='active').map(bufStat).filter(Boolean);if(!ss.length)return null;const rank={ok:0,warn:1,ng:2};return ss.sort((a,b)=>rank[b.zone]-rank[a.zone]||a.left-b.left)[0]}
@@ -3074,17 +3078,17 @@ function restPlan(p,m){if(!p||!m)return null;if(p.type==='range')return m.to<p.t
   if(p.type==='time')return p.min>m.min?{type:'time',min:p.min-m.min}:null;if(p.type==='units'){const r=(p.ids||[]).filter(x=>!(m.ids||[]).includes(x));return r.length?{type:'units',ids:r}:null}return null}
 function planTitle(t){const b=book(t.book);if(t.planKind==='rv')return '（復習）'+(b?b.title:'')+' '+planText(t);return t.autoTitle?autoTitle(t):t.title}
 function minText(t){return t.minPlan?planText(Object.assign({},t,{plan:t.minPlan})):''}
-function lowerTask(t,quiet){if(!t||!t.minPlan||t.completed)return null;const b=book(t.book),orig=t.plan,m=t.minPlan,rest=restPlan(orig,m),today=todayKey();
+function lowerTask(t,quiet){if(!t||!t.minPlan||t.completed)return null;const snap0=quiet?null:snapshot();const b=book(t.book),orig=t.plan,m=t.minPlan,rest=restPlan(orig,m),today=todayKey();
   t.lowered={orig};t.plan=m;t.minPlan=null;t.title=planTitle(t);t.prompted=false;t.est=Math.max(1,Math.round(taskMin(t)/S.focus));
-  if(!rest){if(!quiet){save();toast('最低ラインにしました')}return {t}}
+  if(!rest){if(!quiet){save();toast('最低ラインにしました','元に戻す',()=>restore(snap0))}return {t}}
   let d=addDays(t.due&&t.due>today?t.due:today,1);for(let i=0;i<60&&b&&!availW(b,d);i++)d=addDays(d,1);
   const nt=newTask({kind:'study',book:t.book,subject:t.subject,autoTitle:t.autoTitle,due:d,cycle:t.cycle,source:t.source,planBook:t.planBook,planKind:t.planKind,pri:t.pri,plan:rest,est:1});
   nt.carry=true;nt.title=planTitle(nt);nt.est=Math.max(1,Math.round(taskMin(nt)/S.focus));nt.minPlan=minPlanOf(rest);
-  pd.adds.push({id:nid(),title:nt.title+'（繰越）',date:d,kind:'study',task:nt});savePd();
-  if(!quiet){save();toast(`最低ライン（${planText(t)}）にしました。残り ${planText(nt)} は ${mdw(d)} に下書きで追加しました`,'今すぐ確定',()=>applyDraft())}return {t,nt,d}}
+  st.tasks.push(nt);
+  if(!quiet){save();toast(`最低ライン（${planText(t)}）にしました。残り ${planText(nt)} は ${mdw(d)} に回しました`,'元に戻す',()=>restore(snap0))}return {t,nt,d}}
 function lowerToday(){const today=todayKey(),ts=st.tasks.filter(t=>!t.completed&&t.minPlan&&t.due===today);if(!ts.length){toast('最低ラインを設定した今日の予定がありません');return}
   const snap=snapshot(),pd0=JSON.stringify(pd);const rs=ts.map(t=>lowerTask(t,true)).filter(Boolean);save();
-  toast(`今日の${rs.length}件を最低ラインにしました。残りは次の勉強日に下書きで追加`,'今すぐ確定',()=>applyDraft());}
+  toast(`今日の${rs.length}件を最低ラインにしました。残りは次の勉強日に回しました`,'元に戻す',()=>restore(snap));}
 /* morning dandori */
 function nextPickTask(){const dx=ddToday();let list=sortTasks(st.tasks.filter(t=>inList(t,'today')&&!t.completed));if(dx)list=ddSort(list,t=>'t:'+t.id);return dx?list[0]:(list.find(t=>isStudy(t))||list[0])}
 function clearCur(t){if(T.taskId!==t.id)return;T.taskId=null;if(!(T.running&&T.mode==='focus')&&T.book===t.book){T.book=null;T.label=''}persistT()}
@@ -3109,7 +3113,7 @@ function openDandori(auto,mode){mode=mode||ddMode();const today=todayKey(),day=m
     ${isCheat(day)?`<div class="warnbox"><b>${mode==='tomorrow'?'明日':'今日'}はチートデイです</b><div>予定は気にせず休んでOK。デイリーもお休みです。</div></div>`:''}
     ${late.length||lateRv?`<div class="warnbox" id="dd_late"><b>遅れている予定 ${late.length+lateRv}件</b><div>先に立て直すと、段取りに今日の分だけが並びます。</div><div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:6px">${late.length&&bd?`<button type="button" class="btn sm accent" data-ddc="buf">週の予備日（${mdw(bd)}）に回す</button>`:''}${late.some(t=>t.source==='plan')?'<button type="button" class="btn sm" data-ddc="redo">残りの日に割り振り直す</button>':''}${stageLateBtns(late,'data-ddc')}<button type="button" class="btn sm" data-ddc="today">今日やる（一覧に入れる）</button></div></div>`:''}
     <div id="dd_list"></div>
-    ${nMin?`<div class="cheatbox">疲れている日は <button type="button" class="btn sm" id="dd_low">今日は全部最低ラインにする（${nMin}件）</button><small class="muted">　残りは次の勉強日に下書きで回します</small></div>`:''}
+    ${nMin?`<div class="cheatbox">疲れている日は <button type="button" class="btn sm" id="dd_low">今日は全部最低ラインにする（${nMin}件）</button><small class="muted">　残りは次の勉強日に回します（あとから元に戻せます）</small></div>`:''}
     <label class="f">最初の一歩（すぐ取りかかれる行動を1つ）<input id="dd_first" maxlength="60" value="${esc(prev.first||'')}" placeholder="例: 机に座って単語帳を開き、タイマーを押す"></label>
     <div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn accent" id="dd_save">${mode==='tomorrow'?'明日はこの順で':'この順で始める'}</button>${auto?'<button class="btn" id="dd_skip">今日はしない</button>':''}</div>
     <div class="muted" style="font-size:12px">17時までは今日、17時以降は明日の段取りです。自動で出すのは、15時までにアプリを開いたとき（今日の分）と、17時以降に開いたとき（明日の分）の、それぞれ1日1回です（15〜17時は自動では出ません）。すでに段取りした日・「今日はしない」を押した日・この端末で一度出た日・タイマーが動いているときや、ほかの画面を開いているときは出ません。設定で選べます（朝と夜／朝だけ／夜だけ／出さない）。</div>`,()=>{
@@ -3327,7 +3331,7 @@ function genChain(b,start,res){const a=b.sched&&b.sched.after,ra=a&&res[a];if(!r
 function afterChain(b){const out=new Set();let x=b,i=0;while(x&&x.sched&&x.sched.after&&i<20){out.add(x.sched.after);x=book(x.sched.after);i++}return out}
 function genBook(b,start){const sm=stageMode(b);let s0=sm?start:afterStart(b,start);const sd=!sm&&b.sched&&b.sched.start&&b.sched.start>s0?b.sched.start:null;if(sd)s0=sd;const r=genBook0(b,s0);if(!r.err&&b.howtoSub&&b.howto){const steps=howtoSteps(b.howto);if(steps.length)(r.tasks||[]).forEach(t=>{if(t.planKind!=='rv'&&!(t.subs||[]).length)t.subs=steps.map(x=>({id:nid(),t:x,d:false}))})}if(!r.err&&s0>start){const a=book(b.sched.after);r.base=(r.base||'')+(sd?`・${md(s0)}から`:`・「${a?a.title:''}」の後（${md(s0)}から）`)}if(r.err)return r;{const sc=b.sched||{};if(sc.twice){const add=[];(r.tasks||[]).forEach(t=>{if(t.planKind==='rv'||!t.plan||t.plan.type==='retry')return;const hv=halvePlan(t.plan);if(!hv)return;['lap','stg','carry'].forEach(k=>{if(t.plan[k]!=null)hv.forEach(x=>x[k]=t.plan[k])});t.plan=hv[0];t.slot='朝';const t2=Object.assign(JSON.parse(JSON.stringify(t)),{id:nid(),slot:'夜',plan:hv[1]});[t,t2].forEach(x=>{x.title=planTitle(x);x.minPlan=minPlanOf(x.plan);x.est=Math.max(1,Math.round(taskMin(x)/S.focus))});add.push(t2)});r.tasks.push(...add)}
     if(sc.inBuf)(r.tasks||[]).forEach(t=>t.inBufT=true);const bf=sm?[]:bufFillTasks(b,start);if(bf.length){r.tasks=(r.tasks||[]).concat(bf);r.bufTxt=(r.bufTxt?r.bufTxt+'・':'')+`予備期間に${sc.bufFill==='review'?'総復習':'解き直し'} ${bf.length}日`}}(r.tasks||[]).forEach(t=>{if(!t.minPlan)t.minPlan=minPlanOf(t.plan)});
-  const t=bookTarget(b);if(t&&t>=start){const bt=bufTarget(b,start),cut=daysBetween(bt,t),bf=bufOf(b),pre=r.bufTxt;r.bufTxt=`期限 ${md(t)}・${stageMode(b)?'期間は段階で指定（全体の予備なし）':`最後の${cut}日は予備（全体${bf.all}%）`}${bf.week?`・週${bf.week}%は予備日`:''}${pre?'・'+pre:''}`}return r}
+  const t=bookTarget(b);if(t&&t>=start){const bt=bufTarget(b,start),cut=daysBetween(bt,t),bf=bufOf(b),pre=r.bufTxt;r.bufTxt=`期限 ${md(t)}・${stageMode(b)?'期間は段階で指定（全体の予備なし）':`${cut>0?`最後の${cut}日は予備（全体${bf.all}%）`:bf.all>0?'予備日なし（期限までの日数が足りません）':'予備日なし'}`}${bf.week?`・週${bf.week}%は予備日`:''}${pre?'・'+pre:''}`}return r}
 function genBook0(b,start){const sc=b.sched||{},kind=sc.kind||'new';
   if(kind==='new')return genNew(b,start);
   const rv=genReview(b,start);
@@ -3476,7 +3480,7 @@ function driftReasons(b){const g=b.sched&&b.sched.genSig;if(!g)return [];if(!st.
   if(g.t!==c.t)r.push(`期限 ${g.t?md(g.t):'なし'} → ${c.t?md(c.t):'なし'}`);if(g.total!==c.total)r.push(`全体の量 ${g.total} → ${c.total}`);if(g.days!==c.days)r.push('勉強する曜日');if(g.nu!==c.nu)r.push(`単元の数 ${g.nu} → ${c.nu}`);if(g.kind!==c.kind)r.push('新規／既習');if(g.nm!==c.nm)r.push('測り方');if((g.sm||'')!==(c.sm||''))r.push('段階');if((g.sd||'')!==(c.sd||''))r.push(`開始日 ${c.sd?md(c.sd):'なし'}`);return r}
 function regenBook(b,force){if(isHand(b)&&!force){confirmBox(`「${b.title}」は${b.sched.dist==='manual'?'手動で配って':'手で直して'}います。作り直すと、その内容は消えて自動の配り方になります。作り直しますか？`,'作り直す',()=>regenBook(b,true));return}if(b.sched){if(b.sched.dist==='manual')b.sched.dist='auto';b.sched.hand=false}const start=genStartDefault(),r=genBook(b,start);if(r.err){toast('作り直せません：'+r.err.replace(/<[^>]+>/g,''));editBookPlan(b.id);return}const snap=snapshot(),bs=bufSnapshot();
   const old=st.tasks.filter(t=>t.source==='plan'&&t.planBook===b.id&&!t.completed);old.forEach(t=>noteMiss(t,''));if(old.some(t=>t.id===T.taskId)){T.taskId=null;persistT()}
-  st.tasks=st.tasks.filter(t=>!old.includes(t));st.tasks.push(...r.tasks);applySide(b,r);markBuf(b,start);levelGen(new Set(r.tasks.map(t=>t.id)));save();toast(`「${b.title}」を作り直しました（${r.tasks.length}件）`,'元に戻す',()=>restore(snap))}
+  st.tasks=st.tasks.filter(t=>!old.includes(t));st.tasks.push(...r.tasks);applySide(b,r);markBuf(b,start);levelGen(new Set(r.tasks.map(t=>t.id)));save();toast(`「${b.title}」${old.length||st.tasks.some(t=>t.planBook===b.id&&t.completed)?'を作り直しました':'の予定を作りました'}（${r.tasks.length}件）`,'元に戻す',()=>restore(snap))}
 function goalsToClose(){const today=todayKey();return (st.goals||[]).filter(g=>!isSample(g)&&g.due&&g.due<today&&!g.closed&&((g.books||[]).some(id=>{const b=book(id);return b&&b.status==='active'&&(b.sched||st.tasks.some(t=>t.planBook===id&&!t.completed))})||gMetric(g)))}
 function closeGoal(gid){const g=goalById(gid);if(!g)return;const m=gMetric(g),bs=(g.books||[]).map(book).filter(b=>b&&b.status!=='done');const open=st.tasks.filter(t=>!t.completed&&t.source==='plan'&&(g.books||[]).includes(t.planBook));
   const nexts=st.goals.filter(x=>x!==g&&!x.closed&&x.due&&x.due>=todayKey()).sort(goalSort);
@@ -3511,7 +3515,7 @@ function planCheckHTML(){const today=todayKey();if(LS.get('pcAck','')===today)re
   st.books.filter(b=>b.status==='active'&&b.sched).forEach(b=>{const r=driftReasons(b);if(r.length)rows.push(row(`計画とずれています：${esc(b.title)}`,esc(r.join('・'))+' が作成時から変わりました',`<button class="btn sm accent" data-pc="regen:${b.id}">この教材だけ作り直す</button><button class="btn sm" data-pc="sig:${b.id}">このままでよい</button>`))});
   st.books.filter(b=>b.status==='active'&&b.sched&&!b.sched.deferred).forEach(b=>{const x=bufStat(b);if(!x||x.done||x.zone!=='ng')return;const tg=bookTarget(b);if(!tg)return;const rk=v=>{v=+v||0;return v===0?2:v};
     const pre=afterChain(b),cands=st.books.filter(y=>y!==b&&!pre.has(y.id)&&y.status==='active'&&y.sched&&!y.sched.deferred&&rk(y.sched.pri)>rk(b.sched.pri)&&st.tasks.some(t=>t.source==='plan'&&t.planBook===y.id&&!t.completed&&t.due&&t.due<=tg)).sort((p,q)=>rk(q.sched.pri)-rk(p.sched.pri)).slice(0,2);
-    rows.push(row(`予備がなくなりそうです：${esc(b.title)}`,`進み具合 ${Math.round(x.p*100)}%・${x.c>1?`予備を使い切りました（${Math.max(0,x.used-x.len)||Math.round((x.c-1)*x.len)}日オーバー）`:`予備の消費 ${Math.round(x.c*100)}%`}${x.over?`・このままだと期限（${md(tg)}）を過ぎます`:''}。${cands.length?'優先度の低い教材を期限の後へ回すと、時間を空けられます。':'範囲をしぼるか、使える時間を見直してください。'}`,cands.map(y=>`<button class="btn sm accent" data-pc="defer:${y.id}~${b.id}">「${esc(bAbbr(y))}」を後回し（優先度 ${PRI[+y.sched.pri||0].n}）</button>`).join('')+`<button class="btn sm" data-pc="trim:${b.id}">範囲をしぼる（日ごとの配分）</button>`))});
+    rows.push(row(`予備がなくなりそうです：${esc(b.title)}`,`進み具合 ${Math.round(x.p*100)}%・${x.c>1?`予備を使い切りました（${x.over?`期限を${x.overD}日オーバー`:`${Math.max(0,x.used-x.len)||Math.round((x.c-1)*x.len)}日オーバー`}）`:`予備の消費 ${Math.round(x.c*100)}%`}${x.over?`・このままだと期限（${md(tg)}）を過ぎます`:''}。${cands.length?'優先度の低い教材を期限の後へ回すと、時間を空けられます。':'範囲をしぼるか、使える時間を見直してください。'}`,cands.map(y=>`<button class="btn sm accent" data-pc="defer:${y.id}~${b.id}">「${esc(bAbbr(y))}」を後回し（優先度 ${PRI[+y.sched.pri||0].n}）</button>`).join('')+`<button class="btn sm" data-pc="trim:${b.id}">範囲をしぼる（日ごとの配分）</button>`))});
   {const nb=st.books.filter(b=>b.status==='active'&&b.sched&&!isHand(b)&&!st.tasks.some(t=>t.source==='plan'&&t.planBook===b.id&&!t.completed)&&!(bkind(b)==='new'&&bookRemain(b)===0)).map(b=>[b,genBook(b,genStartDefault())]).filter(([b,r])=>r.err);
     if(nb.length)rows.push(row(`予定が作れていない教材 ${nb.length}冊`,esc(nb.map(([b,r])=>`${b.title}（${r.err.replace(/<[^>]+>/g,'')}）`).join('・')),`<button class="btn sm accent" data-pc="fixbooks:${nb[0][0].id}">直す</button>`))}
   {const ib=st.books.filter(b=>b.status!=='active'&&st.tasks.some(t=>t.source==='plan'&&t.planBook===b.id&&!t.completed));if(ib.length){const n=st.tasks.filter(t=>t.source==='plan'&&!t.completed&&ib.some(b=>b.id===t.planBook)).length;rows.push(row(`学習中でない教材に予定が残っています（${n}件）`,esc(ib.map(b=>`${b.title}（${ST_LABEL[b.status]||b.status}）`).join('・')),`<button class="btn sm accent" data-pc="cleanin:${ib[0].id}">残りの予定を片付ける</button><button class="btn sm" data-pc="reactive:${ib[0].id}">「${esc(ib[0].title)}」を学習中に戻す</button>`))}}
@@ -4012,7 +4016,7 @@ function editBookPlan(id,after){const b=book(id);if(!b)return;const ls=!b.sched&
     <div class="f">優先度（時間が足りない日の並び順に使います。1日の量や終わる日は変わりません）<div class="seg" id="bp_pri">${[1,2,3].map(p=>`<button type="button" data-p="${p}" aria-pressed="${pri===p}">${PRI[p].n}</button>`).join('')}</div></div>
     <label class="f">作ったタスクを終えたとき（復習サイクル）<select id="bp_cyc"><option value="maybe"${sc.cycle==='maybe'?' selected':''}>入れるか確認する</option><option value="yes"${sc.cycle==='yes'?' selected':''}>入れる</option><option value="no"${sc.cycle==='no'?' selected':''}>入れない</option></select></label>
     </div></details>
-    </div><div class="bpfoot"><div class="muted" id="bp_prev"></div>
+    </div><div class="bpfoot"><div id="bp_prevbox"><div class="muted" id="bp_prev"></div></div>
     <div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn accent" id="bp_save">保存</button>${b.sched?'<button class="btn danger" id="bp_off" style="margin-left:auto">計画から外す</button>':''}</div><small class="muted">「計画から外す」は計画で作ったタスクだけを消し、教材と学習の記録は残します。教材ごと消すときは <button type="button" class="lglink" data-bedit="${b.id}">教材の編集</button> の「削除」から。</small></div>`,()=>{
     const rd=()=>{$('#bp_days').innerHTML=WDM.map(d=>`<button type="button" data-d="${d}" aria-pressed="${days.includes(d)}">${WD[d]}</button>`).join('')};rd();
     let kind=sc.kind||'new',rs=(sc.rv||{}).style||'lap',lm=(sc.rv||{}).lapMode||'laps',nm=nm0,ntm=ntm0,rm=rm0,rtm=rtm0;
@@ -4324,10 +4328,10 @@ function regenSubj(key){const [kind,sid]=key.includes(':')?key.split(':'):['subj
   const hs=bs.filter(isHand);
   openDrawer(`<div class="dh"><h3>計画を作り直す</h3><button class="btn" id="pclose">閉じる</button></div><div>この${kind==='goal'?'目標':'科目'}の教材 ${bs.length}冊の終わっていない予定を、今の設定で作り直します（終わった予定はそのまま残ります）。</div>
     ${hs.length?`<div class="sub" style="display:block"><b>手動で配った・手で直した教材</b><div class="subs">${hs.map(b=>`<label class="chk"><input type="checkbox" class="rg_h" value="${b.id}"> ${esc(b.title)} も作り直す（手動の内容は消えます）</label>`).join('')}</div><small class="muted">チェックしない教材はそのままにします。</small></div>`:''}
-    <div style="display:flex;gap:8px"><button class="btn accent" id="rg_ok">作り直す</button></div>`,()=>{$('#rg_ok').onclick=()=>{const ov=new Set($$('.rg_h').filter(c=>c.checked).map(c=>c.value));closeDrawer();const start=genStartDefault(),snap=snapshot();let n=0;const errs=[],ids=new Set();
+    <div style="display:flex;gap:8px"><button class="btn accent" id="rg_ok">作り直す</button></div>`,()=>{$('#rg_ok').onclick=()=>{const ov=new Set($$('.rg_h').filter(c=>c.checked).map(c=>c.value));closeDrawer();window.__rgOld=0;const start=genStartDefault(),snap=snapshot();let n=0;const errs=[],ids=new Set();
     orderByAfter(bs.filter(b=>!isHand(b)||ov.has(b.id))).forEach(b=>{if(b.sched.dist==='manual')b.sched.dist='auto';b.sched.hand=false;const r=genBook(b,start);if(r.err){errs.push(b.title);return}const old=st.tasks.filter(t=>t.source==='plan'&&t.planBook===b.id&&!t.completed);old.forEach(t=>noteMiss(t,''));if(old.some(t=>t.id===T.taskId)){T.taskId=null;persistT()}
-      st.tasks=st.tasks.filter(t=>!old.includes(t));st.tasks.push(...r.tasks);r.tasks.forEach(t=>ids.add(t.id));applySide(b,r);markBuf(b,start);n+=r.tasks.length});
-    levelGen(ids);save();toast(`${n}件の予定を作り直しました${errs.length?`（作れなかった教材：${errs.join('・')}）`:''}`,'元に戻す',()=>restore(snap))}},'regensub')}
+      st.tasks=st.tasks.filter(t=>!old.includes(t));st.tasks.push(...r.tasks);r.tasks.forEach(t=>ids.add(t.id));if(old.length||st.tasks.some(t=>t.planBook===b.id&&t.completed))window.__rgOld=1;applySide(b,r);markBuf(b,start);n+=r.tasks.length});
+    levelGen(ids);save();toast(`${n}件の予定を${window.__rgOld?'作り直しました':'作りました'}${errs.length?`（作れなかった教材：${errs.join('・')}）`:''}`,'元に戻す',()=>restore(snap))}},'regensub')}
 /* the overview matrix: months × categories */
 function monthMatrix(){const today=todayKey(),subs=sheetSubjects(),all=sheetBooksAll(),ts=st.tasks.filter(t=>t.source==='plan'&&t.due&&t.plan&&all.some(b=>b.id===t.planBook));
   const last=[...ts.map(t=>t.due),...all.map(b=>bookTarget(b)).filter(Boolean),...st.goals.filter(g=>!g.closed&&g.due).map(g=>g.due),today].sort().pop();
@@ -4756,6 +4760,36 @@ const libP={};
 function loadLib(k){return libP[k]||(libP[k]=new Promise((res,rej)=>{const s=document.createElement('script');s.src=LIBS[k];s.onload=()=>res();s.onerror=()=>{delete libP[k];rej(new Error('load '+k))};document.head.appendChild(s)}))}
 if(window.PomoCloud&&new URLSearchParams(location.search).get('import')==='sched'){history.replaceState(null,'',location.pathname);PomoCloud.ready.then(()=>setTimeout(()=>importSched(true),1200))}
 /*@cloud*/
+// rebuilding skips ranges that are already done (completed out of order)
+{const _gna=genNewAmt;genNewAmt=function(b,start){try{const B=b&&book(b.id);if(B&&b.mode==='range'&&b.unit!=='%'&&+b.total>0&&!b._lapAll&&!stageMode(B)&&!(lapCfg(B).n>1)){const p=bookProgress(b),isl=st.tasks.filter(t=>t.completed&&(t.planBook===b.id||t.book===b.id)&&t.plan&&t.plan.type==='range'&&t.planKind!=='rv'&&!t.bufFill&&+t.plan.to>p).map(t=>[Math.max(p+1,+t.plan.from),+t.plan.to]).filter(r=>r[1]>=r[0]);
+  if(isl.length){let segs=(bSegs(b)||[[1,+b.total]]).map(x=>x.slice());isl.forEach(([f,z])=>{const o=[];segs.forEach(([a,c])=>{if(z<a||f>c){o.push([a,c]);return}if(a<f)o.push([a,f-1]);if(c>z)o.push([z+1,c])});segs=o});
+    if(!segs.some(([a,c])=>c>p))return {err:'最後まで終わっています',tasks:[]};return _gna(Object.assign({},b,{segs}),start)}}}catch(x){}return _gna(b,start)}}
+// the preview's "1日 ○" is what the plan actually gives (not the rounded-up or capped figure)
+{const _pt=perTxt;perTxt=function(b,r){try{if(b&&r&&!r.unitMode&&!r.timeMode){const c={};(r.tasks||[]).filter(t=>t.planKind!=='rv'&&!t.bufFill&&t.plan&&(t.plan.type==='range'||t.plan.type==='amount')).forEach(t=>{c[t.due]=(c[t.due]||0)+(t.plan.type==='range'?t.plan.to-t.plan.from+1:+t.plan.amt||0)});const v=Object.keys(c).sort().map(k=>c[k]);
+  if(v.length){const body=v.length>1&&v[v.length-1]<Math.min(...v.slice(0,-1))?v.slice(0,-1):v,lo=Math.min(...body),hi=Math.max(...body);const a=uAmt(b,lo),z=uAmt(b,hi);return lo===hi?a:a.startsWith(String(lo))?`${lo}〜${z}`:`${a}〜${z}`}}}catch(x){}return _pt(b,r)}}
+// planned time of a past day keeps the items that were not done (they no longer drop out of the month total)
+{const _pm=planMin;planMin=function(d,es){let m=_pm(d,es);try{if(d<todayKey()){for(const t of st.tasks)if(!t.completed&&t.due===d&&(!t.repeat||t.repeat==='none'))m+=taskMin(t);for(const r of (st.reviews||[]))if(!r.paused&&r.due===d)m+=rvMin()}}catch(x){}return m}}
+// leaving the settings clears the settings search
+{const _go=go;go=function(v){const was=view,r=_go.apply(this,arguments);try{if(was==='prefs'&&view!=='prefs'){const q=$('#prefSearch');if(q&&q.value){q.value='';prefQ='';filterPrefs()}}}catch(x){}return r}}
+// numbers: whole numbers only, 0 is not "unset", progress cannot pass the total
+function inChk(id){const chk=(x,lbl,min)=>{const el=$('#'+x);if(!el||el.disabled||el.closest('[hidden]'))return '';if(el.validity&&el.validity.badInput)return `${lbl}は数字で入れてください`;const s=el.value.trim();if(s==='')return '';const n=+s;if(!isFinite(n))return `${lbl}は数字で入れてください`;if(n!==Math.floor(n))return `${lbl}は整数で入れてください（小数は使えません）`;if(n<min)return `${lbl}は${min}以上で入れてください${min>0?'（決めないときは空欄にします）':''}`;return ''};
+  const L=id==='e_save'?[['e_total','全体の量',1],['e_pos','進み具合',0],['e_learned','終えたところ',0]]:[['bp_total','全体の量',1],['bp_max','1日の上限',1],['bp_pos','進み具合',0],['bp_learned','終えたところ',0]];
+  for(const [x,l,m] of L){const er=chk(x,l,m);if(er){const el=$('#'+x);if(el)el.focus();return er}}
+  const pf=id==='e_save'?'e_':'bp_',te=$('#'+pf+'total'),pe=$('#'+pf+'pos'),un=$('#e_unit');if(te&&pe&&!te.disabled&&!te.closest('[hidden]')&&!pe.closest('[hidden]')&&!(un&&id==='e_save'&&un.value==='%')){const tot=+te.value,pos=+pe.value;if(te.value.trim()!==''&&pe.value.trim()!==''&&tot>0&&pos>tot){pe.focus();return `進み具合（${pos}）が全体の量（${tot}）より大きくなっています。全体の量を${pos}以上にするか、進み具合を直してください`}}return ''}
+document.addEventListener('click',e=>{const bt=e.target.closest&&e.target.closest('#e_save,#bp_save');if(!bt)return;const er=inChk(bt.id);if(er){e.stopImmediatePropagation();e.preventDefault();toast(er)}},true);
+// dates: the year must have 4 digits
+document.addEventListener('focusin',e=>{const el=e.target;if(el&&el.type==='date'){if(!el.max)el.max='2099-12-31';if(!el.min)el.min='2000-01-01';el.dataset.okv=el.value}},true);
+document.addEventListener('change',e=>{const el=e.target;if(!el||el.type!=='date'||!el.value)return;const y=+el.value.slice(0,el.value.indexOf('-',1));if(!(y>=2000&&y<=2099)){el.value=el.dataset.okv||'';toast('日付が正しくありません。年は4桁（2000〜2099年）で入れてください');el.dispatchEvent(new Event('input',{bubbles:true}))}else el.dataset.okv=el.value},true);
+// text limits: say so instead of cutting silently
+document.addEventListener('paste',e=>{const el=e.target;if(!el||!(el.maxLength>0)||!('value' in el))return;const tx=(e.clipboardData&&e.clipboardData.getData('text'))||'';const ss=el.selectionStart??el.value.length,se=el.selectionEnd??ss;if(el.value.length-(se-ss)+tx.length>el.maxLength)setTimeout(()=>toast(`${el.maxLength}文字までです。超えた分は入りませんでした`),0)},true);
+document.addEventListener('input',e=>{const el=e.target;if(!el||!(el.maxLength>=20)||!('value' in el))return;if(el.value.length>=el.maxLength){if(!el.dataset.mxw){el.dataset.mxw=1;toast(`${el.maxLength}文字までです`)}}else delete el.dataset.mxw},true);
+// guide: closing a dialog opened from the guide goes back to the guide
+{let gdRet=null;const _og=openGuide;openGuide=function(step){const r=_og.apply(this,arguments);gdRet={step:Math.max(1,Math.min(5,step||1))};return r};
+  const _cd=closeDrawer;closeDrawer=function(){const k=drawerKind,r=_cd.apply(this,arguments);if(k==='guide')gdRet=null;else if(gdRet&&k){const s=gdRet.step;setTimeout(()=>{if($('#detail').hidden&&gdRet&&gdRet.step===s)openGuide(s)},150)}return r}}
+// plan dialog: a field under the sticky preview is scrolled above it
+{const up=el=>{const f=document.querySelector('#drawer .bpfoot');if(!f||!el||!el.closest||!el.closest('#drawer')||f.contains(el))return;const r=el.getBoundingClientRect(),fr=f.getBoundingClientRect();if(r.bottom<=fr.top-4||r.top>=fr.bottom)return;let sc=el.parentElement;while(sc&&sc!==document.body&&!(sc.scrollHeight>sc.clientHeight+2&&/(auto|scroll)/.test(getComputedStyle(sc).overflowY)))sc=sc.parentElement;if(sc&&sc!==document.body)sc.scrollTop+=Math.min(r.bottom-fr.top+16,Math.max(0,r.top-60))};
+  document.addEventListener('focusin',e=>setTimeout(()=>up(e.target),0));
+  document.addEventListener('toggle',e=>{if(e.target.open)setTimeout(()=>up(e.target),0)},true)}
 // 段取り is not shown by itself until this device has the latest data (it showed old ranges and "約1分")
 if(window.PomoCloud&&window.PomoCloud.ready)window.PomoCloud.ready.then(u=>{window.__authDone=1;window.__authUser=!!u});
 {const _md=maybeDandori;maybeDandori=function(){const wait=!!window.PomoCloud&&!!LS.get('cloudUid','')&&(!window.__authDone||(window.__authUser&&!Sync.fresh));if(wait){const n=window.__mdWait=(window.__mdWait||0)+1;if(n<=45){clearTimeout(window.__mdT);window.__mdT=setTimeout(()=>maybeDandori(),1000);return}}window.__mdWait=0;return _md.apply(this,arguments)}}
