@@ -917,5 +917,67 @@ if(window.PomoCloud&&window.PomoCloud.ready)window.PomoCloud.ready.then(u=>{wind
 // deleting a subject redraws the shelf at once
 document.addEventListener('click',e=>{if(e.target.id==='modalYes'&&/カテゴリー「.*」を削除しますか/.test(($('#modalMsg')||{}).textContent||''))setTimeout(()=>{try{dataVer++;renderAll()}catch(z){}},50)});""")
 rep("朝（〜17時）は今日、夕方以降は明日の段取りです。自動で出すのは、15時までにアプリを開いたとき（今日の分）と、17時以降に開いたとき（明日の分）の、それぞれ1日1回です。","17時までは今日、17時以降は明日の段取りです。自動で出すのは、15時までにアプリを開いたとき（今日の分）と、17時以降に開いたとき（明日の分）の、それぞれ1日1回です（15〜17時は自動では出ません）。")
+# e5: #73〜#81 の不具合
+# new plan toast says 作りました, not 作り直しました
+rep("toast(`「${b.title}」を作り直しました（${r.tasks.length}件）`","toast(`「${b.title}」${old.length||st.tasks.some(t=>t.planBook===b.id&&t.completed)?'を作り直しました':'の予定を作りました'}（${r.tasks.length}件）`")
+rep("const start=genStartDefault(),snap=snapshot();let n=0;const errs=[],ids=new Set();","window.__rgOld=0;const start=genStartDefault(),snap=snapshot();let n=0;const errs=[],ids=new Set();")
+rep("r.tasks.forEach(t=>ids.add(t.id));applySide(b,r)","r.tasks.forEach(t=>ids.add(t.id));if(old.length||st.tasks.some(t=>t.planBook===b.id&&t.completed))window.__rgOld=1;applySide(b,r)")
+rep("toast(`${n}件の予定を作り直しました${errs.length","toast(`${n}件の予定を${window.__rgOld?'作り直しました':'作りました'}${errs.length")
+# over-deadline days counted from the deadline (was off by one with 0 reserve days)
+rep("return {len,used:Math.min(used,len),left:Math.max(0,len-used),c,p:pg,zone,end,t:bb.t,over:end>bb.t}}","return {len,used:Math.min(used,len),left:Math.max(0,len-used),c,p:pg,zone,end,t:bb.t,over:end>bb.t,overD:end>bb.t?daysBetween(bb.t,end):0}}")
+rep("予備を使い切りました（${Math.max(0,x.used-x.len)||Math.round((x.c-1)*x.len)}日オーバー）","予備を使い切りました（${x.over?`期限を${x.overD}日オーバー`:`${Math.max(0,x.used-x.len)||Math.round((x.c-1)*x.len)}日オーバー`}）")
+# no "（全体25%）" when there are no reserve days
+rep("最後の${cut}日は予備（全体${bf.all}%）","${cut>0?`最後の${cut}日は予備（全体${bf.all}%）`:bf.all>0?'予備日なし（期限までの日数が足りません）':'予備日なし'}")
+# calendar: cell count = sum of the breakdown (late repeating tasks are listed with today's tasks)
+rep("open=es.filter(e=>!e.done&&!e.late&&(!e.proj||e.repProj)).length","open=es.filter(e=>!e.done&&(!e.late||(e.kind==='task'&&e.rep))&&(!e.proj||e.repProj)).length")
+rep("title=\"${esc(g.lb)}：${g.es.length}件（タップで","title=\"${esc(g.lb)}：${cnt}件${dn?'（済'+dn+'）':''}（タップで")
+# 最低ライン: the rest becomes real tasks at once (drafts were lost when discarded) and can be undone
+rep("function lowerTask(t,quiet){if(!t||!t.minPlan||t.completed)return null;","function lowerTask(t,quiet){if(!t||!t.minPlan||t.completed)return null;const snap0=quiet?null:snapshot();")
+rep("if(!rest){if(!quiet){save();toast('最低ラインにしました')}return {t}}","if(!rest){if(!quiet){save();toast('最低ラインにしました','元に戻す',()=>restore(snap0))}return {t}}")
+rep("pd.adds.push({id:nid(),title:nt.title+'（繰越）',date:d,kind:'study',task:nt});savePd();\n  if(!quiet){save();toast(`最低ライン（${planText(t)}）にしました。残り ${planText(nt)} は ${mdw(d)} に下書きで追加しました`,'今すぐ確定',()=>applyDraft())}return {t,nt,d}}",
+    "st.tasks.push(nt);\n  if(!quiet){save();toast(`最低ライン（${planText(t)}）にしました。残り ${planText(nt)} は ${mdw(d)} に回しました`,'元に戻す',()=>restore(snap0))}return {t,nt,d}}")
+rep("toast(`今日の${rs.length}件を最低ラインにしました。残りは次の勉強日に下書きで追加`,'今すぐ確定',()=>applyDraft());}","toast(`今日の${rs.length}件を最低ラインにしました。残りは次の勉強日に回しました`,'元に戻す',()=>restore(snap));}")
+rep("<small class=\"muted\">　残りは次の勉強日に下書きで回します</small>","<small class=\"muted\">　残りは次の勉強日に回します（あとから元に戻せます）</small>")
+# sync: while only the device data is shown, say that it can be used
+rep("if(!snap.metadata.fromCache)this.fresh=true;","if(!snap.metadata.fromCache)this.fresh=true;else if(!this.fresh)this.set('','同期を確認中（操作できます）','この端末のデータで表示しています。クラウドとの確認が終わると「同期済み」になります');")
+rep(""".acctdlg .box{max-width:440px}""",""".acctdlg .box{max-width:440px}
+.pcrow b{overflow-wrap:anywhere}""")
+rep("""/*@cloud*/""","""/*@cloud*/
+// rebuilding skips ranges that are already done (completed out of order)
+{const _gna=genNewAmt;genNewAmt=function(b,start){try{const B=b&&book(b.id);if(B&&b.mode==='range'&&b.unit!=='%'&&+b.total>0&&!b._lapAll&&!stageMode(B)&&!(lapCfg(B).n>1)){const p=bookProgress(b),isl=st.tasks.filter(t=>t.completed&&(t.planBook===b.id||t.book===b.id)&&t.plan&&t.plan.type==='range'&&t.planKind!=='rv'&&!t.bufFill&&+t.plan.to>p).map(t=>[Math.max(p+1,+t.plan.from),+t.plan.to]).filter(r=>r[1]>=r[0]);
+  if(isl.length){let segs=(bSegs(b)||[[1,+b.total]]).map(x=>x.slice());isl.forEach(([f,z])=>{const o=[];segs.forEach(([a,c])=>{if(z<a||f>c){o.push([a,c]);return}if(a<f)o.push([a,f-1]);if(c>z)o.push([z+1,c])});segs=o});
+    if(!segs.some(([a,c])=>c>p))return {err:'最後まで終わっています',tasks:[]};return _gna(Object.assign({},b,{segs}),start)}}}catch(x){}return _gna(b,start)}}
+// the preview's "1日 ○" is what the plan actually gives (not the rounded-up or capped figure)
+{const _pt=perTxt;perTxt=function(b,r){try{if(b&&r&&!r.unitMode&&!r.timeMode){const c={};(r.tasks||[]).filter(t=>t.planKind!=='rv'&&!t.bufFill&&t.plan&&(t.plan.type==='range'||t.plan.type==='amount')).forEach(t=>{c[t.due]=(c[t.due]||0)+(t.plan.type==='range'?t.plan.to-t.plan.from+1:+t.plan.amt||0)});const v=Object.keys(c).sort().map(k=>c[k]);
+  if(v.length){const body=v.length>1&&v[v.length-1]<Math.min(...v.slice(0,-1))?v.slice(0,-1):v,lo=Math.min(...body),hi=Math.max(...body);const a=uAmt(b,lo),z=uAmt(b,hi);return lo===hi?a:a.startsWith(String(lo))?`${lo}〜${z}`:`${a}〜${z}`}}}catch(x){}return _pt(b,r)}}
+// planned time of a past day keeps the items that were not done (they no longer drop out of the month total)
+{const _pm=planMin;planMin=function(d,es){let m=_pm(d,es);try{if(d<todayKey()){for(const t of st.tasks)if(!t.completed&&t.due===d&&(!t.repeat||t.repeat==='none'))m+=taskMin(t);for(const r of (st.reviews||[]))if(!r.paused&&r.due===d)m+=rvMin()}}catch(x){}return m}}
+// leaving the settings clears the settings search
+{const _go=go;go=function(v){const was=view,r=_go.apply(this,arguments);try{if(was==='prefs'&&view!=='prefs'){const q=$('#prefSearch');if(q&&q.value){q.value='';prefQ='';filterPrefs()}}}catch(x){}return r}}
+// numbers: whole numbers only, 0 is not "unset", progress cannot pass the total
+function inChk(id){const chk=(x,lbl,min)=>{const el=$('#'+x);if(!el||el.disabled||el.closest('[hidden]'))return '';if(el.validity&&el.validity.badInput)return `${lbl}は数字で入れてください`;const s=el.value.trim();if(s==='')return '';const n=+s;if(!isFinite(n))return `${lbl}は数字で入れてください`;if(n!==Math.floor(n))return `${lbl}は整数で入れてください（小数は使えません）`;if(n<min)return `${lbl}は${min}以上で入れてください${min>0?'（決めないときは空欄にします）':''}`;return ''};
+  const L=id==='e_save'?[['e_total','全体の量',1],['e_pos','進み具合',0],['e_learned','終えたところ',0]]:[['bp_total','全体の量',1],['bp_max','1日の上限',1],['bp_pos','進み具合',0],['bp_learned','終えたところ',0]];
+  for(const [x,l,m] of L){const er=chk(x,l,m);if(er){const el=$('#'+x);if(el)el.focus();return er}}
+  const pf=id==='e_save'?'e_':'bp_',te=$('#'+pf+'total'),pe=$('#'+pf+'pos'),un=$('#e_unit');if(te&&pe&&!te.disabled&&!te.closest('[hidden]')&&!pe.closest('[hidden]')&&!(un&&id==='e_save'&&un.value==='%')){const tot=+te.value,pos=+pe.value;if(te.value.trim()!==''&&pe.value.trim()!==''&&tot>0&&pos>tot){pe.focus();return `進み具合（${pos}）が全体の量（${tot}）より大きくなっています。全体の量を${pos}以上にするか、進み具合を直してください`}}return ''}
+document.addEventListener('click',e=>{const bt=e.target.closest&&e.target.closest('#e_save,#bp_save');if(!bt)return;const er=inChk(bt.id);if(er){e.stopImmediatePropagation();e.preventDefault();toast(er)}},true);
+// dates: the year must have 4 digits
+document.addEventListener('focusin',e=>{const el=e.target;if(el&&el.type==='date'){if(!el.max)el.max='2099-12-31';if(!el.min)el.min='2000-01-01';el.dataset.okv=el.value}},true);
+document.addEventListener('change',e=>{const el=e.target;if(!el||el.type!=='date'||!el.value)return;const y=+el.value.slice(0,el.value.indexOf('-',1));if(!(y>=2000&&y<=2099)){el.value=el.dataset.okv||'';toast('日付が正しくありません。年は4桁（2000〜2099年）で入れてください');el.dispatchEvent(new Event('input',{bubbles:true}))}else el.dataset.okv=el.value},true);
+// text limits: say so instead of cutting silently
+document.addEventListener('paste',e=>{const el=e.target;if(!el||!(el.maxLength>0)||!('value' in el))return;const tx=(e.clipboardData&&e.clipboardData.getData('text'))||'';const ss=el.selectionStart??el.value.length,se=el.selectionEnd??ss;if(el.value.length-(se-ss)+tx.length>el.maxLength)setTimeout(()=>toast(`${el.maxLength}文字までです。超えた分は入りませんでした`),0)},true);
+document.addEventListener('input',e=>{const el=e.target;if(!el||!(el.maxLength>=20)||!('value' in el))return;if(el.value.length>=el.maxLength){if(!el.dataset.mxw){el.dataset.mxw=1;toast(`${el.maxLength}文字までです`)}}else delete el.dataset.mxw},true);
+// guide: closing a dialog opened from the guide goes back to the guide
+{let gdRet=null;const _og=openGuide;openGuide=function(step){const r=_og.apply(this,arguments);gdRet={step:Math.max(1,Math.min(5,step||1))};return r};
+  const _cd=closeDrawer;closeDrawer=function(){const k=drawerKind,r=_cd.apply(this,arguments);if(k==='guide')gdRet=null;else if(gdRet&&k){const s=gdRet.step;setTimeout(()=>{if($('#detail').hidden&&gdRet&&gdRet.step===s)openGuide(s)},150)}return r}}
+// plan dialog: a field under the sticky preview is scrolled above it
+{const up=el=>{const f=document.querySelector('#drawer .bpfoot');if(!f||!el||!el.closest||!el.closest('#drawer')||f.contains(el))return;const r=el.getBoundingClientRect(),fr=f.getBoundingClientRect();if(r.bottom<=fr.top-4||r.top>=fr.bottom)return;let sc=el.parentElement;while(sc&&sc!==document.body&&!(sc.scrollHeight>sc.clientHeight+2&&/(auto|scroll)/.test(getComputedStyle(sc).overflowY)))sc=sc.parentElement;if(sc&&sc!==document.body)sc.scrollTop+=Math.min(r.bottom-fr.top+16,Math.max(0,r.top-60))};
+  document.addEventListener('focusin',e=>setTimeout(()=>up(e.target),0));
+  document.addEventListener('toggle',e=>{if(e.target.open)setTimeout(()=>up(e.target),0)},true)}""")
+# plan dialog: the sticky preview takes less room (preview and notes scroll in one box)
+rep("<div class=\"bpfoot\"><div class=\"muted\" id=\"bp_prev\"></div>","<div class=\"bpfoot\"><div id=\"bp_prevbox\"><div class=\"muted\" id=\"bp_prev\"></div></div>")
+rep(""".pcrow b{overflow-wrap:anywhere}""",""".pcrow b{overflow-wrap:anywhere}
+#bp_prevbox{max-height:16vh;overflow:auto;overscroll-behavior:contain}
+.bpfoot>small.muted{font-size:11px}
+.bpfoot #bp_prevbox #bp_prev{max-height:none;overflow:visible}""")
 open(dst, 'w', encoding='utf-8').write(h)
 print('ok', len(h))
